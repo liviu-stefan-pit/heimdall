@@ -1,5 +1,7 @@
 # Heimdall
 
+![Heimdall offline OSINT dashboard preview](docs/dashboard-preview.png)
+
 Local-only OSINT dossier skill for **Cursor**, **Claude Code**, and **VS Code / GitHub Copilot**.
 
 Heimdall takes a **username**, **email**, or **phone number**, runs free collectors on your machine, merges the results into `dossier.json`, and builds an offline HTML dashboard under `dashboards/dashboard_<slug>/`.
