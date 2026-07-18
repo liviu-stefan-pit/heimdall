@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heimdall · __TARGET__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #05070f;
+      --bg2: #080b16;
+      --panel: rgba(17, 23, 41, 0.55);
+      --panel-solid: #0b1020;
+      --panel-hi: rgba(28, 37, 66, 0.6);
+      --line: rgba(120, 165, 255, 0.16);
+      --line-hi: rgba(120, 165, 255, 0.35);
+      --ink: #dce7ff;
+      --ink-dim: #aab6da;
+      --muted: #7683aa;
+      --cyan: #35f0d0;
+      --blue: #4fa8ff;
+      --violet: #b78bff;
+      --green: #5ef2a0;
+      --warn: #ffce6a;
+      --danger: #ff6b8b;
+      --ok: #5ef2a0;
+      --sidebar-w: 250px;
+      --radius: 14px;
+      --glow-cyan: 0 0 0 1px rgba(53, 240, 208, 0.25), 0 0 22px rgba(53, 240, 208, 0.18);
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+      --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* --- dreamy animated backdrop --- */
+    .bg-fx { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+    .bg-fx::before, .bg-fx::after {
+      content: ""; position: absolute; width: 60vw; height: 60vw; border-radius: 50%;
+      filter: blur(90px); opacity: 0.5; mix-blend-mode: screen;
+    }
+    .bg-fx::before {
+      background: radial-gradient(circle, rgba(53,240,208,0.55) 0%, transparent 70%);
+      top: -18vw; left: -12vw; animation: drift1 26s ease-in-out infinite alternate;
+    }
+    .bg-fx::after {
+      background: radial-gradient(circle, rgba(150,90,255,0.5) 0%, transparent 70%);
+      bottom: -22vw; right: -14vw; animation: drift2 32s ease-in-out infinite alternate;
+    }
+    .bg-grid {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(90,140,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(90,140,255,0.05) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 90%);
+      -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 90%);
+    }
+    @keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(8vw, 10vh) scale(1.15); } }
+    @keyframes drift2 { from { transform: translate(0,0) scale(1.1); } to { transform: translate(-6vw, -8vh) scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .bg-fx::before, .bg-fx::after { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    .app { display: flex; min-height: 100vh; }
+
+    /* --- sidebar --- */
+    .sidebar {
+      width: var(--sidebar-w); flex-shrink: 0; position: sticky; top: 0; align-self: flex-start;
+      height: 100vh; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgba(10,14,26,0.92), rgba(7,10,20,0.92));
+      border-right: 1px solid var(--line); backdrop-filter: blur(14px);
+      z-index: 50;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 1.1rem 1.15rem 0.8rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand .logo { width: 30px; height: 30px; filter: drop-shadow(0 0 6px rgba(53,240,208,0.7)); }
+    .brand .word {
+      font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: 0.16em;
+      font-size: 1.02rem; color: #eafcff;
+      text-shadow: 0 0 12px rgba(53,240,208,0.55);
+    }
+    .side-target { padding: 0.75rem 1.15rem 0.4rem; }
+    .side-target .lbl { font-size: 0.62rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+    .side-target .val {
+      font-family: var(--mono); font-size: 0.9rem; color: var(--cyan); word-break: break-all; margin-top: 0.15rem;
+    }
+    .side-search { padding: 0.35rem 0.9rem 0.6rem; position: relative; }
+    .side-search input {
+      width: 100%; background: rgba(6,9,18,0.8); border: 1px solid var(--line);
+      color: var(--ink); border-radius: 10px; padding: 0.5rem 0.7rem 0.5rem 1.9rem;
+      font: inherit; font-size: 0.85rem;
+    }
+    .side-search input:focus { outline: none; border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+    .side-search .ico { position: absolute; left: 1.45rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.85rem; }
+    .side-search .kbd {
+      position: absolute; right: 1.35rem; top: 50%; transform: translateY(-50%);
+      font-family: var(--mono); font-size: 0.62rem; color: var(--muted);
+      border: 1px solid var(--line); border-radius: 5px; padding: 0.05rem 0.3rem;
+    }
+    .nav { flex: 1; overflow-y: auto; padding: 0.35rem 0.6rem 0.8rem; scrollbar-width: thin; }
+    .nav a {
+      display: flex; align-items: center; gap: 0.55rem; text-decoration: none;
+      color: var(--ink-dim); font-size: 0.85rem; padding: 0.42rem 0.6rem; border-radius: 9px;
+      border: 1px solid transparent; margin: 0.1rem 0; position: relative;
+    }
+    .nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: 0.2s; }
+    .nav a .txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav a .cnt {
+      font-family: var(--mono); font-size: 0.68rem; color: var(--muted);
+      background: rgba(90,140,255,0.08); border: 1px solid var(--line); border-radius: 999px; padding: 0.02rem 0.42rem;
+    }
+    .nav a:hover { color: #fff; background: rgba(90,140,255,0.07); border-color: var(--line); }
+    .nav a.active { color: #eafcff; background: rgba(53,240,208,0.1); border-color: var(--line-hi); }
+    .nav a.active .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .nav a.alarm .dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+    .side-actions { display: flex; gap: 0.4rem; padding: 0.5rem 0.9rem; border-top: 1px solid var(--line); }
+    .side-actions button {
+      flex: 1; background: rgba(6,9,18,0.7); border: 1px solid var(--line); color: var(--ink-dim);
+      border-radius: 9px; padding: 0.4rem; font: inherit; font-size: 0.72rem; cursor: pointer;
+    }
+    .side-actions button:hover { color: var(--cyan); border-color: var(--line-hi); }
+    .side-foot { padding: 0.6rem 1.15rem 0.9rem; font-size: 0.66rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+    /* --- main --- */
+    .main { flex: 1; min-width: 0; }
+    .main-inner { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1.6rem 4rem; }
+
+    /* mobile topbar (hidden on desktop) */
+    .topbar { display: none; }
+
+    header.hero { padding: 0.5rem 0 1.4rem; }
+    .eyebrow { font-size: 0.68rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--cyan); margin: 0 0 0.55rem; }
+    h1.title {
+      margin: 0; font-family: "Space Grotesk", sans-serif; font-weight: 700;
+      font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -0.02em; word-break: break-all;
+      background: linear-gradient(100deg, #eafcff 0%, var(--cyan) 55%, var(--violet) 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 34px rgba(53,240,208,0.18);
+    }
+    .hero .gen { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; font-family: var(--mono); }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.9rem; }
+    .badge {
+      font-size: 0.72rem; padding: 0.28rem 0.6rem; border-radius: 8px;
+      background: rgba(90,140,255,0.08); border: 1px solid var(--line); color: var(--ink-dim);
+      display: inline-flex; align-items: center; gap: 0.35rem;
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(94,242,160,0.4); background: rgba(94,242,160,0.08); }
+    .badge.warn { color: var(--warn); border-color: rgba(255,206,106,0.4); background: rgba(255,206,106,0.08); }
+    .badge.danger { color: var(--danger); border-color: rgba(255,107,139,0.45); background: rgba(255,107,139,0.08); }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.7rem; margin-top: 1.2rem; }
+    @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 0.85rem 1rem; backdrop-filter: blur(8px); position: relative; overflow: hidden;
+    }
+    .stat::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, var(--cyan), transparent); opacity: 0.5; }
+    .stat .n { display: block; font-family: "Space Grotesk"; font-size: 1.7rem; font-weight: 700; color: #eafcff; }
+    .stat.alarm .n { color: var(--danger); text-shadow: 0 0 16px rgba(255,107,139,0.5); }
+    .stat .l { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* alerts */
+    .alerts { display: grid; gap: 0.6rem; margin: 1.3rem 0 0.4rem; }
+    .alert {
+      padding: 0.85rem 1.05rem; border-radius: var(--radius); border: 1px solid var(--line-hi);
+      display: flex; gap: 0.75rem; align-items: flex-start;
+      background: rgba(90,140,255,0.06); backdrop-filter: blur(6px);
+    }
+    .alert .ico { font-size: 1.05rem; line-height: 1.4; }
+    .alert h3 { margin: 0 0 0.15rem; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; }
+    .alert p { margin: 0; font-size: 0.88rem; color: var(--ink-dim); }
+    .alert.critical { border-color: rgba(255,107,139,0.55); background: rgba(255,107,139,0.09); box-shadow: 0 0 26px rgba(255,107,139,0.13); }
+    .alert.critical h3 { color: var(--danger); }
+    .alert.high { border-color: rgba(255,206,106,0.5); background: rgba(255,206,106,0.08); }
+    .alert.high h3 { color: var(--warn); }
+
+    /* collapsible section cards */
+    details.card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+      margin: 0.9rem 0; backdrop-filter: blur(9px); scroll-margin-top: 1rem; overflow: hidden;
+    }
+    details.card[open] { border-color: var(--line-hi); }
+    summary.card-head {
+      display: flex; align-items: center; gap: 0.6rem; cursor: pointer; list-style: none;
+      padding: 0.9rem 1.1rem; user-select: none;
+    }
+    summary.card-head::-webkit-details-marker { display: none; }
+    summary.card-head:hover { background: rgba(90,140,255,0.05); }
+    .card-title {
+      font-family: "Space Grotesk"; font-weight: 600; font-size: 1.05rem; color: #eafcff; flex: 1;
+      display: flex; align-items: center; gap: 0.55rem;
+    }
+    .card-title .bar-ico { color: var(--cyan); font-size: 0.85rem; }
+    .card-count {
+      font-family: var(--mono); font-size: 0.72rem; color: var(--cyan);
+      background: rgba(53,240,208,0.08); border: 1px solid var(--line); border-radius: 999px; padding: 0.08rem 0.5rem;
+    }
+    .chev { color: var(--muted); transition: transform 0.22s ease; flex-shrink: 0; }
+    details[open] .chev { transform: rotate(90deg); color: var(--cyan); }
+    .card-body { padding: 0 1.1rem 1.1rem; }
+    .card-hint { margin: -0.2rem 0 0.85rem; color: var(--muted); font-size: 0.82rem; }
+
+    /* toolbars & inputs */
+    .toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem; }
+    input[type="search"], input[type="number"], select {
+      background: rgba(6,9,18,0.75); border: 1px solid var(--line); color: var(--ink);
+      border-radius: 10px; padding: 0.45rem 0.7rem; font: inherit; font-size: 0.86rem;
+    }
+    input[type="search"]:focus, input[type="number"]:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+    .toolbar input[type="search"] { flex: 1; min-width: 150px; }
+    input[type="number"] { width: 6rem; }
+    select { min-width: 130px; cursor: pointer; }
+    label.check { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; font-size: 0.82rem; color: var(--muted); }
+
+    .btn {
+      background: rgba(6,9,18,0.75); border: 1px solid var(--line); color: var(--ink-dim);
+      border-radius: 10px; padding: 0.45rem 0.85rem; font: inherit; font-size: 0.82rem; cursor: pointer;
+    }
+    .btn:hover { color: var(--cyan); border-color: var(--line-hi); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .chip-btn {
+      font-size: 0.74rem; border-radius: 999px; padding: 0.22rem 0.6rem; cursor: pointer;
+      background: rgba(6,9,18,0.6); border: 1px solid var(--line); color: var(--muted); font: inherit;
+    }
+    .chip-btn.on { color: var(--cyan); border-color: var(--line-hi); background: rgba(53,240,208,0.1); }
+
+    /* tables */
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th {
+      color: var(--cyan); font-weight: 600; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+      background: rgba(53,240,208,0.05); position: sticky; top: 0; backdrop-filter: blur(4px);
+    }
+    tbody tr:hover { background: rgba(90,140,255,0.05); }
+    tr:last-child td { border-bottom: none; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { color: var(--cyan); text-decoration: underline; }
+    .mono { font-family: var(--mono); font-size: 0.82rem; }
+
+    .empty {
+      color: var(--muted); background: rgba(6,9,18,0.4); border: 1px dashed var(--line);
+      border-radius: 12px; padding: 1rem 1.1rem; font-size: 0.88rem;
+    }
+
+    .type-chip {
+      display: inline-block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 0.1rem 0.45rem; border-radius: 6px; font-family: var(--mono);
+      background: rgba(90,140,255,0.1); border: 1px solid var(--line); color: var(--ink-dim);
+    }
+    .type-chip.email { color: var(--cyan); border-color: rgba(53,240,208,0.3); }
+    .type-chip.phone { color: var(--warn); border-color: rgba(255,206,106,0.3); }
+    .type-chip.username { color: var(--violet); border-color: rgba(183,139,255,0.3); }
+    .type-chip.site { color: var(--blue); }
+    .type-chip.profile { color: var(--green); }
+
+    .copy-btn {
+      cursor: pointer; border: none; background: transparent; color: var(--muted);
+      font-size: 0.78rem; padding: 0 0.25rem; font-family: var(--mono);
+    }
+    .copy-btn:hover { color: var(--cyan); }
+
+    /* identity + kv grids */
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.6rem; }
+    .kv { background: rgba(6,9,18,0.5); border: 1px solid var(--line); border-radius: 11px; padding: 0.7rem 0.85rem; }
+    .kv .k { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .kv .v { margin-top: 0.22rem; word-break: break-all; }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+    .tag {
+      font-family: var(--mono); font-size: 0.72rem; padding: 0.12rem 0.48rem; border-radius: 6px;
+      background: rgba(90,140,255,0.08); border: 1px solid var(--line); color: var(--ink-dim);
+    }
+
+    /* cards: email / profile / stealer / recovery */
+    .lcard { background: rgba(6,9,18,0.45); border: 1px solid var(--line); border-left-width: 3px; border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.7rem; }
+    .lcard.email { border-left-color: var(--cyan); }
+    .lcard.profile { border-left-color: var(--blue); }
+    .lcard.stealer { border-left-color: var(--danger); }
+    .lcard.recovery { border-left-color: var(--warn); }
+    .email-head { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; align-items: baseline; justify-content: space-between; }
+    .email-addr { font-family: var(--mono); font-size: 0.96rem; font-weight: 500; word-break: break-all; color: #eafcff; }
+    .rank-no { color: var(--muted); }
+    .score-pill { font-family: var(--mono); font-size: 0.74rem; background: rgba(53,240,208,0.1); border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.45rem; color: var(--cyan); }
+    .conf { font-size: 0.72rem; padding: 0.12rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); }
+    .conf.high { color: var(--ok); border-color: rgba(94,242,160,0.4); }
+    .conf.medium { color: var(--blue); border-color: rgba(79,168,255,0.4); }
+    .conf.low { color: var(--muted); }
+    details.inner { margin-top: 0.55rem; font-size: 0.84rem; }
+    details.inner > summary { cursor: pointer; color: var(--blue); font-weight: 500; list-style: none; }
+    details.inner > summary::-webkit-details-marker { display: none; }
+    details.inner > summary::before { content: "▸ "; color: var(--cyan); }
+    details.inner[open] > summary::before { content: "▾ "; }
+
+    .profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.75rem; }
+    .lcard.profile img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; float: right; margin-left: 0.5rem; border: 1px solid var(--line); }
+    .lcard.profile h3 { margin: 0 0 0.25rem; font-family: "Space Grotesk"; font-size: 1.02rem; font-weight: 600; }
+    .lcard .bio { margin: 0.4rem 0; font-size: 0.87rem; color: var(--ink-dim); }
+
+    .cred-pass { font-family: var(--mono); color: var(--warn); word-break: break-all; }
+    .cred-pass.masked { color: var(--muted); letter-spacing: 0.06em; }
+    .pill-exp { font-family: var(--mono); font-size: 0.74rem; color: var(--danger); }
+    .pill-exp.none { color: var(--muted); }
+
+    /* risk gauge */
+    .risk-score { font-family: "Space Grotesk"; font-size: 2.1rem; font-weight: 700; }
+    .risk-Critical { color: var(--danger); } .risk-High { color: var(--warn); }
+    .risk-Medium { color: var(--blue); } .risk-Low { color: var(--ok); }
+    .bar { height: 9px; border-radius: 5px; background: rgba(6,9,18,0.6); overflow: hidden; display: flex; margin-top: 0.5rem; }
+    .bar > span { display: block; height: 100%; }
+    .bar .easy { background: var(--danger); } .bar .plain { background: var(--warn); }
+    .bar .strong { background: var(--ok); } .bar .unknown { background: var(--line-hi); }
+
+    pre.log {
+      background: rgba(4,6,13,0.8); border: 1px solid var(--line); border-radius: 12px;
+      padding: 0.85rem 1rem; overflow: auto; max-height: 300px; font-size: 0.74rem; color: var(--ink-dim);
+      white-space: pre-wrap; font-family: var(--mono);
+    }
+
+    .toast {
+      position: fixed; bottom: 1.3rem; left: 50%; transform: translateX(-50%) translateY(200%);
+      background: var(--panel-solid); border: 1px solid var(--line-hi); color: var(--cyan);
+      padding: 0.55rem 1rem; border-radius: 10px; font-size: 0.85rem; box-shadow: var(--glow-cyan);
+      transition: transform 0.28s cubic-bezier(.2,.9,.3,1.3); z-index: 100; font-family: var(--mono);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgba(90,140,255,0.2); border-radius: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* --- responsive: collapse sidebar into a drawer --- */
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%);
+        transition: transform 0.25s ease; box-shadow: var(--shadow);
+      }
+      body.nav-open .sidebar { transform: translateX(0); }
+      .topbar {
+        display: flex; align-items: center; gap: 0.7rem; position: sticky; top: 0; z-index: 40;
+        padding: 0.6rem 1rem; background: rgba(7,10,20,0.92); backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar .word { font-family: "Orbitron"; font-weight: 700; letter-spacing: 0.14em; color: #eafcff; font-size: 0.9rem; }
+      .topbar .burger { background: transparent; border: 1px solid var(--line); color: var(--cyan); border-radius: 9px; padding: 0.35rem 0.55rem; cursor: pointer; font-size: 1rem; }
+      .scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 45; opacity: 0; pointer-events: none; transition: 0.25s; }
+      body.nav-open .scrim { opacity: 1; pointer-events: auto; }
+      .main-inner { padding: 1.1rem 1.05rem 4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-fx"></div>
+  <div class="bg-grid"></div>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2 3 5.5v6c0 5 3.8 8.6 9 10.5 5.2-1.9 9-5.5 9-10.5v-6L12 2Z" stroke="#35f0d0" stroke-width="1.4" fill="rgba(53,240,208,0.08)"/>
+          <circle cx="12" cy="11" r="3.1" stroke="#b78bff" stroke-width="1.3"/>
+          <circle cx="12" cy="11" r="1" fill="#35f0d0"/>
+        </svg>
+        <span class="word">HEIMDALL</span>
+      </div>
+      <div class="side-target">
+        <div class="lbl">Target</div>
+        <div class="val" id="sideTarget">__TARGET__</div>
+      </div>
+      <div class="side-search">
+        <span class="ico">⌕</span>
+        <input type="search" id="globalSearch" placeholder="Search everything…" autocomplete="off" />
+        <span class="kbd">/</span>
+      </div>
+      <nav class="nav" id="navJump" aria-label="Sections"></nav>
+      <div class="side-actions">
+        <button id="expandAll" type="button">Expand all</button>
+        <button id="collapseAll" type="button">Collapse all</button>
+      </div>
+      <div class="side-foot">Local-only dossier. Do not commit, push, or upload.<br />Slug: <span class="mono">__SLUG__</span></div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <button class="burger" id="burger" type="button" aria-label="Toggle navigation">☰</button>
+        <span class="word">HEIMDALL</span>
+      </div>
+
+      <div class="main-inner">
+        <header class="hero">
+          <p class="eyebrow">Offline OSINT Dossier</p>
+          <h1 class="title" id="target">__TARGET__</h1>
+          <p class="gen">generated __GENERATED_AT__</p>
+          <div class="badges" id="badges"></div>
+          <div class="stats" id="stats"></div>
+        </header>
+
+        <div class="alerts" id="alertBanners"></div>
+
+        <details class="card" id="sec-identity" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Core identity</span><span class="card-count" data-count="identity"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="identityBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-findings" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>All findings</span><span class="card-count" data-count="findings"></span><span class="chev">›</span></summary>
+          <div class="card-body">
+            <p class="card-hint">Unified searchable view of emails, phones, usernames, sites and profile highlights.</p>
+            <div class="toolbar">
+              <input type="search" id="findingsFilter" placeholder="Filter findings…" />
+              <select id="findingsType">
+                <option value="">All types</option>
+                <option value="email">Email</option>
+                <option value="phone">Phone</option>
+                <option value="username">Username</option>
+                <option value="site">Site</option>
+                <option value="profile">Profile</option>
+              </select>
+            </div>
+            <div id="findingsBody"></div>
+          </div>
+        </details>
+
+        <details class="card" id="sec-emails" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Ranked emails</span><span class="card-count" data-count="emails"></span><span class="chev">›</span></summary>
+          <div class="card-body">
+            <p class="card-hint">Ranked by how often each address appears linked to this target. Holehe hits are presence leads, not ownership proof.</p>
+            <div class="toolbar">
+              <input type="search" id="emailFilter" placeholder="Filter emails…" />
+              <input type="number" id="emailMinScore" min="0" step="0.5" value="0" title="Min score" />
+              <select id="emailDomain"><option value="">All domains</option></select>
+              <select id="emailKind">
+                <option value="">All sources</option>
+                <option value="breach">Breach</option>
+                <option value="profile">Profile</option>
+                <option value="holehe">Holehe</option>
+                <option value="github">GitHub</option>
+                <option value="web">Web / onion / paste</option>
+                <option value="recovery">Recovery</option>
+              </select>
+            </div>
+            <div id="emailsBody"></div>
+          </div>
+        </details>
+
+        <details class="card" id="sec-analytics" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Risk analytics</span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="analyticsBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-breaches" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Breaches &amp; passwords</span><span class="card-count" data-count="breaches"></span><span class="chev">›</span></summary>
+          <div class="card-body">
+            <div class="toolbar">
+              <input type="search" id="breachFilter" placeholder="Filter breaches…" />
+              <div class="chip-row" id="breachSourceChips"></div>
+            </div>
+            <div id="breachesBody"></div>
+            <div class="toolbar" style="margin-top:1rem">
+              <input type="search" id="credFilter" placeholder="Filter credentials…" />
+              <select id="credSource">
+                <option value="">All sources</option>
+                <option value="comb">COMB</option>
+                <option value="h8mail">h8mail</option>
+              </select>
+              <label class="check"><input type="checkbox" id="credHasPw" /> Has password</label>
+              <button id="revealBtn" class="btn">Reveal passwords</button>
+              <span class="card-hint" id="credsNote" style="margin:0"></span>
+            </div>
+            <div id="credsBody"></div>
+          </div>
+        </details>
+
+        <details class="card" id="sec-profiles" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Social profiles</span><span class="card-count" data-count="profiles"></span><span class="chev">›</span></summary>
+          <div class="card-body">
+            <p class="card-hint">Maigret / Gravatar public fields — expand a card to see every extracted key.</p>
+            <div class="toolbar"><input type="search" id="profileFilter" placeholder="Filter profiles…" /></div>
+            <div id="profilesBody"></div>
+          </div>
+        </details>
+
+        <details class="card" id="sec-related" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Related identities</span><span class="card-count" data-count="related"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="relatedBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-recovery" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Recovery contacts</span><span class="card-count" data-count="recovery"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="recoveryBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-stealer" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Infostealer intel</span><span class="card-count" data-count="stealer"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="stealerBody"></div><div id="stealerCrossBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-onion">
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Dark web mentions</span><span class="card-count" data-count="onion"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="onionBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-pastes">
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Pastebin dumps</span><span class="card-count" data-count="pastes"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="pastesBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-presence" open>
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Site presence</span><span class="card-count" data-count="presence"></span><span class="chev">›</span></summary>
+          <div class="card-body">
+            <div class="toolbar">
+              <input type="search" id="presenceFilter" placeholder="Filter sites…" />
+              <select id="presenceSource"><option value="">All tools</option></select>
+            </div>
+            <div id="presenceBody"></div>
+          </div>
+        </details>
+
+        <details class="card" id="sec-inconclusive">
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Inconclusive</span><span class="card-count" data-count="inconclusive"></span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="inconclusiveBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-phone">
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Phone intelligence</span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="phoneBody"></div></div>
+        </details>
+
+        <details class="card" id="sec-meta">
+          <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Sources &amp; status</span><span class="chev">›</span></summary>
+          <div class="card-body"><div id="metaBody"></div></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script id="data" type="application/json">__OSINT_DATA_JSON__</script>
+  <script>
+    const DATA = JSON.parse(document.getElementById("data").textContent);
+    const FILTER = { global: "", breachSource: "" };
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function hay(...parts) { return parts.map(p => String(p ?? "")).join(" ").toLowerCase(); }
+    function matchGlobal(text) { const g = FILTER.global; return !g || text.toLowerCase().includes(g); }
+    function copyable(v) {
+      const s = esc(v);
+      return `${s} <button class="copy-btn" data-copy="${s}" title="Copy">⧉</button>`;
+    }
+
+    // --- toast + copy ---
+    let toastTimer;
+    function toast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1400);
+    }
+    document.addEventListener("click", e => {
+      const btn = e.target.closest("[data-copy]");
+      if (!btn) return;
+      const txt = btn.getAttribute("data-copy");
+      navigator.clipboard?.writeText(txt).then(() => toast("Copied: " + txt)).catch(() => toast("Copy failed"));
+    });
+
+    const c = DATA.counts || {};
+
+    // --- badges ---
+    const badges = document.getElementById("badges");
+    const mk = (cls, txt) => { const s = document.createElement("span"); s.className = "badge " + cls; s.textContent = txt; badges.appendChild(s); };
+    mk("", (DATA.type || "target").toUpperCase());
+    mk((DATA.tor && DATA.tor.ok) ? "ok" : "warn", (DATA.tor && DATA.tor.ok) ? "Tor ready" : "Tor issue");
+    const nOk = (DATA.meta?.ok || []).length, nSkip = (DATA.meta?.skipped || []).length, nFail = (DATA.meta?.failed || []).length;
+    mk("ok", "Tools ok " + nOk);
+    if (nSkip) mk("warn", "Skipped " + nSkip);
+    if (nFail) mk("danger", "Failed " + nFail);
+
+    // --- stats ---
+    const totalFindings = (DATA.presence || []).length + (DATA.email_ranking || []).length + (DATA.profile_cards || []).length;
+    document.getElementById("stats").innerHTML = [
+      ["Critical alerts", c.alerts_critical || 0, (c.alerts_critical || 0) > 0],
+      ["Ranked emails", c.email_ranking || 0, false],
+      ["Breaches", c.breaches || 0, (c.breaches || 0) > 0],
+      ["Credentials", c.credentials || 0, (c.credentials || 0) > 0],
+      ["Findings", totalFindings, false],
+      ["Profiles", c.profile_cards || 0, false],
+      ["Pastes", c.pastes || 0, (c.pastes || 0) > 0],
+      ["Presence", c.presence || 0, false],
+    ].map(([l, n, alarm]) => `<div class="stat ${alarm ? "alarm" : ""}"><span class="n">${n}</span><span class="l">${esc(l)}</span></div>`).join("");
+
+    // --- alerts ---
+    const alertIco = { critical: "🛑", high: "⚠", plaintext_password: "🔓", infostealer: "🦠", breach: "🗄", onion_mention: "🧅", paste_mention: "📋" };
+    const alerts = DATA.alerts || [];
+    document.getElementById("alertBanners").innerHTML = alerts.map(a => `
+      <div class="alert ${esc(a.severity || "high")}">
+        <span class="ico">${alertIco[a.kind] || alertIco[a.severity] || "⚠"}</span>
+        <div><h3>${esc((a.severity || "").toUpperCase())} · ${esc(a.kind || "alert")}</h3><p>${esc(a.message || "")}</p></div>
+      </div>`).join("");
+
+    // --- identity ---
+    const ident = DATA.core_identity || {};
+    const idParts = [];
+    if ((ident.emails || []).length) idParts.push(["Emails (ranked)", ident.emails]);
+    if ((ident.phones || []).length) idParts.push(["Phones", ident.phones]);
+    if ((ident.usernames || []).length) idParts.push(["Usernames", ident.usernames]);
+    document.getElementById("identityBody").innerHTML = idParts.length
+      ? `<div class="grid">${idParts.map(([k, vals]) => `<div class="kv"><div class="k">${esc(k)}</div><div class="v mono">${vals.map(v => copyable(v)).join("<br>")}</div></div>`).join("")}</div>`
+      : `<div class="empty">No core identity fields beyond the target.</div>`;
+
+    // --- all findings ---
+    function buildFindings() {
+      const rows = [];
+      (DATA.email_ranking || []).forEach(r => rows.push({ type: "email", label: r.email, detail: `score ${r.score} · ${r.occurrences} hits · ${r.confidence}`, source: (r.sites || []).slice(0, 3).join(", "), url: "", search: hay(r.email, ...(r.sites || [])) }));
+      (ident.phones || []).forEach(p => rows.push({ type: "phone", label: p, detail: "core identity", source: "identity", url: "", search: hay(p) }));
+      (ident.usernames || []).forEach(u => rows.push({ type: "username", label: u, detail: "core identity", source: "identity", url: "", search: hay(u) }));
+      (DATA.presence || []).forEach(p => {
+        const src = (p.sources && p.sources.length) ? p.sources.join(", ") : (p.source || "—");
+        rows.push({ type: "site", label: p.site || "—", detail: p.username || p.status || "", source: src, url: p.url || "", search: hay(p.site, p.url, src, p.username) });
+      });
+      (DATA.profile_cards || []).forEach(p => rows.push({ type: "profile", label: p.site_label || p.site, detail: [p.fullname, p.bio].filter(Boolean).join(" · ").slice(0, 120), source: "profile", url: p.url || "", search: hay(p.site, p.fullname, p.bio, p.website, ...(p.fields || []).map(f => f.key + " " + f.value)) }));
+      return rows;
+    }
+    const ALL_FINDINGS = buildFindings();
+    function renderFindings() {
+      const q = (document.getElementById("findingsFilter").value || "").toLowerCase();
+      const typ = document.getElementById("findingsType").value;
+      const rows = ALL_FINDINGS.filter(r => (!typ || r.type === typ) && (!q || r.search.includes(q)) && matchGlobal(r.search));
+      document.getElementById("findingsBody").innerHTML = rows.length
+        ? `<div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Value</th><th>Detail</th><th>Source</th><th>Link</th></tr></thead><tbody>${rows.map(r => `<tr>
+            <td><span class="type-chip ${esc(r.type)}">${esc(r.type)}</span></td>
+            <td class="mono">${copyable(r.label)}</td>
+            <td>${esc(r.detail || "—")}</td>
+            <td>${esc(r.source || "—")}</td>
+            <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">open ↗</a>` : "—"}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">No findings match the filter.</div>`;
+    }
+
+    // --- ranked emails ---
+    const ranking = DATA.email_ranking || [];
+    const domainSel = document.getElementById("emailDomain");
+    [...new Set(ranking.map(r => (r.email || "").split("@")[1]).filter(Boolean))].sort().forEach(d => { const o = document.createElement("option"); o.value = d; o.textContent = d; domainSel.appendChild(o); });
+    function renderEmails() {
+      const q = (document.getElementById("emailFilter").value || "").toLowerCase();
+      const minScore = parseFloat(document.getElementById("emailMinScore").value || "0") || 0;
+      const domain = document.getElementById("emailDomain").value;
+      const kind = document.getElementById("emailKind").value;
+      const body = document.getElementById("emailsBody");
+      if (!ranking.length) { body.innerHTML = `<div class="empty">No linked emails found. Free OSINT uses breaches, public profiles, GitHub, Gravatar, and Gmail/Yahoo candidate + Holehe presence.</div>`; return; }
+      const rows = ranking.filter(r => {
+        const email = r.email || "";
+        if (minScore && (r.score || 0) < minScore) return false;
+        if (domain && email.split("@")[1] !== domain) return false;
+        if (kind) {
+          const kinds = (r.sources || []).map(s => (s.kind || "").toLowerCase());
+          if (kind === "web") { if (!kinds.some(k => ["web", "onion", "github"].includes(k))) return false; }
+          else if (!kinds.includes(kind)) return false;
+        }
+        const text = hay(email, ...(r.sites || []));
+        return (!q || text.includes(q)) && matchGlobal(text);
+      });
+      body.innerHTML = rows.length ? rows.map((r, idx) => `
+        <div class="lcard email">
+          <div class="email-head">
+            <div><span class="rank-no">#${idx + 1}</span> <span class="email-addr">${copyable(r.email)}</span>
+              <span class="score-pill">score ${esc(r.score)}</span>
+              <span class="conf ${esc(r.confidence || "low")}">${esc(r.confidence || "low")}</span></div>
+            <div class="card-hint" style="margin:0">${esc(r.occurrences)} occurrence(s)</div>
+          </div>
+          <div class="tags">${(r.sites || []).slice(0, 8).map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div>
+          ${(r.sites || []).length ? `<details class="inner"><summary>All linked sites / sources</summary>
+            <div class="tags">${(r.sites || []).map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div>
+            ${(r.sources || []).length ? `<div class="tbl-wrap" style="margin-top:0.5rem"><table><thead><tr><th>Kind</th><th>Site</th><th>Detail</th></tr></thead><tbody>${(r.sources || []).map(s => `<tr><td>${esc(s.kind)}</td><td>${esc(s.site)}</td><td>${esc(s.detail)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+          </details>` : ""}
+        </div>`).join("") : `<div class="empty">No emails match the current filters.</div>`;
+    }
+
+    // --- related ---
+    const related = DATA.related_identities || [];
+    if (!related.length) document.getElementById("sec-related").style.display = "none";
+    else document.getElementById("relatedBody").innerHTML = `<div class="tags">${related.map(r => `<span class="tag">${esc(r.id)}${r.type && r.type !== "username" ? " · " + esc(r.type) : ""}</span>`).join("")}</div>`;
+
+    // --- recovery ---
+    const recoveries = DATA.recovery_contacts || [];
+    document.getElementById("recoveryBody").innerHTML = recoveries.length
+      ? recoveries.map(r => `<div class="lcard recovery"><div class="grid">
+          <div class="kv"><div class="k">Site</div><div class="v">${esc(r.site || "—")}</div></div>
+          <div class="kv"><div class="k">Recovery email</div><div class="v mono">${r.recovery_email ? copyable(r.recovery_email) : "—"}</div></div>
+          <div class="kv"><div class="k">Recovery phone</div><div class="v mono">${r.recovery_phone ? copyable(r.recovery_phone) : "—"}</div></div>
+          <div class="kv"><div class="k">Source</div><div class="v">${esc(r.source || "—")}</div></div></div></div>`).join("")
+      : `<div class="empty">No recovery email/phone hints found.</div>`;
+
+    // --- profiles ---
+    const cards = DATA.profile_cards || [];
+    function renderProfiles() {
+      const q = (document.getElementById("profileFilter").value || "").toLowerCase();
+      const body = document.getElementById("profilesBody");
+      if (!cards.length) { body.innerHTML = `<div class="empty">No extended profile fields extracted (Maigret / Gravatar).</div>`; return; }
+      const filtered = cards.filter(p => {
+        const text = hay(p.site, p.site_label, p.bio, p.fullname, p.location, p.website, ...(p.fields || []).map(f => f.key + " " + f.value));
+        return (!q || text.includes(q)) && matchGlobal(text);
+      });
+      body.innerHTML = filtered.length ? `<div class="profile-grid">${filtered.map(p => `
+        <div class="lcard profile">
+          ${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+          <h3>${esc(p.site_label || p.site)}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">open ↗</a>` : ""}</h3>
+          ${p.fullname ? `<div class="card-hint" style="margin:0">${esc(p.fullname)}</div>` : ""}
+          ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
+          <div class="tags">
+            ${p.location ? `<span class="tag">${esc(p.location)}</span>` : ""}
+            ${p.followers ? `<span class="tag">${esc(p.followers)} followers</span>` : ""}
+            ${(p.tags || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+          </div>
+          ${(p.fields || []).length ? `<details class="inner"><summary>${(p.fields || []).length} extracted fields</summary>
+            <div class="grid" style="margin-top:0.5rem">${(p.fields || []).map(f => `<div class="kv"><div class="k">${esc(f.key)}</div><div class="v mono">${esc(f.value)}</div></div>`).join("")}</div>
+          </details>` : ""}
+        </div>`).join("")}</div>` : `<div class="empty">No profiles match the filter.</div>`;
+    }
+
+    // --- presence ---
+    const presenceSources = [...new Set((DATA.presence || []).flatMap(p => (p.sources && p.sources.length) ? p.sources : [p.source].filter(Boolean)))].sort();
+    const presSel = document.getElementById("presenceSource");
+    presenceSources.forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s; presSel.appendChild(o); });
+    function presenceRow(p) {
+      const notes = [p.emailrecovery, p.phoneNumber, p.username, p.status, p.confidence != null ? `conf ${p.confidence}` : ""].filter(Boolean).join(" · ");
+      const src = (p.sources && p.sources.length) ? p.sources.join(", ") : (p.source || "—");
+      const url = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>` : "—";
+      return `<tr><td>${esc(p.site)}</td><td>${url}</td><td>${esc(src)}</td><td>${esc(notes || "—")}</td></tr>`;
+    }
+    function renderPresence() {
+      const filter = (document.getElementById("presenceFilter").value || "").toLowerCase();
+      const srcFilter = document.getElementById("presenceSource").value;
+      const rows = (DATA.presence || []).filter(p => {
+        const srcs = (p.sources && p.sources.length) ? p.sources : [p.source].filter(Boolean);
+        if (srcFilter && !srcs.includes(srcFilter) && p.source !== srcFilter) return false;
+        const text = hay(p.site, p.url, p.source, ...(srcs || []), p.username);
+        return (!filter || text.includes(filter)) && matchGlobal(text);
+      });
+      document.getElementById("presenceBody").innerHTML = rows.length
+        ? `<div class="tbl-wrap"><table><thead><tr><th>Site</th><th>URL</th><th>Source</th><th>Notes</th></tr></thead><tbody>${rows.map(presenceRow).join("")}</tbody></table></div>`
+        : `<div class="empty">No presence hits.</div>`;
+    }
+
+    // --- inconclusive ---
+    const inc = DATA.presence_inconclusive || [];
+    if (!inc.length) document.getElementById("sec-inconclusive").style.display = "none";
+    else document.getElementById("inconclusiveBody").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Site</th><th>URL</th><th>Source</th><th>Status</th></tr></thead><tbody>${inc.map(presenceRow).join("")}</tbody></table></div>`;
+
+    // --- analytics ---
+    const an = DATA.analytics || {};
+    const pw = an.passwords_strength || {};
+    const pwTotal = (pw.EasyToCrack || 0) + (pw.PlainText || 0) + (pw.StrongHash || 0) + (pw.Unknown || 0);
+    if (!an.risk_label && !pwTotal) document.getElementById("sec-analytics").style.display = "none";
+    else {
+      const pct = n => pwTotal ? (100 * (n || 0) / pwTotal).toFixed(1) + "%" : "0";
+      document.getElementById("analyticsBody").innerHTML = `<div class="grid">
+        <div class="kv"><div class="k">Risk</div><div class="risk-score risk-${esc(an.risk_label || "")}">${esc(an.risk_score ?? "—")}<span class="card-hint" style="margin:0"> / 100 ${esc(an.risk_label || "")}</span></div></div>
+        <div class="kv" style="grid-column:span 2"><div class="k">Password strength</div>
+          ${pwTotal ? `<div class="bar"><span class="easy" style="width:${pct(pw.EasyToCrack)}"></span><span class="plain" style="width:${pct(pw.PlainText)}"></span><span class="strong" style="width:${pct(pw.StrongHash)}"></span><span class="unknown" style="width:${pct(pw.Unknown)}"></span></div>` : `<div class="card-hint" style="margin:0">No password-strength data</div>`}
+        </div></div>`;
+    }
+
+    // --- breaches ---
+    const breaches = DATA.breaches || [];
+    const breachSources = [...new Set(breaches.map(b => (b.source || "").split(",")[0].trim()).filter(Boolean))].sort();
+    const breachChips = document.getElementById("breachSourceChips");
+    breachChips.innerHTML = `<button type="button" class="chip-btn on" data-src="">All</button>` + breachSources.map(s => `<button type="button" class="chip-btn" data-src="${esc(s)}">${esc(s)}</button>`).join("");
+    breachChips.addEventListener("click", e => {
+      const btn = e.target.closest(".chip-btn"); if (!btn) return;
+      FILTER.breachSource = btn.dataset.src || "";
+      breachChips.querySelectorAll(".chip-btn").forEach(b => b.classList.toggle("on", b === btn));
+      renderBreaches();
+    });
+    function renderBreaches() {
+      const filter = (document.getElementById("breachFilter").value || "").toLowerCase();
+      const rows = breaches.filter(b => {
+        const h = hay(b.name, b.domain, b.industry, b.source, b.data);
+        if (FILTER.breachSource && !(b.source || "").includes(FILTER.breachSource)) return false;
+        return (!filter || h.includes(filter)) && matchGlobal(h);
+      });
+      document.getElementById("breachesBody").innerHTML = rows.length
+        ? `<div class="tbl-wrap"><table><thead><tr><th>Breach</th><th>Date</th><th>Domain</th><th>Exposed</th><th>Source</th></tr></thead><tbody>${rows.map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.date || "—")}</td><td>${esc(b.domain || "—")}</td><td>${esc(b.data || b.industry || "—")}</td><td>${esc(b.source)}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">No named breaches found.</div>`;
+    }
+
+    // --- credentials ---
+    const creds = DATA.credentials || [];
+    const bx = DATA.breach_extra || {};
+    let revealed = false;
+    function maskPw(p) { if (!p) return "—"; if (revealed) return p; if (p.includes("*")) return p; return p.length <= 2 ? "•".repeat(p.length) : p[0] + "•".repeat(Math.min(p.length - 1, 10)); }
+    function renderCreds() {
+      const q = (document.getElementById("credFilter").value || "").toLowerCase();
+      const src = document.getElementById("credSource").value;
+      const hasPw = document.getElementById("credHasPw").checked;
+      const body = document.getElementById("credsBody");
+      if (!creds.length) { const raw = bx.comb_raw_lines || 0; body.innerHTML = `<div class="empty">No credential samples.${raw ? ` COMB returned ${raw} fuzzy matches with no exact identity hit.` : ""}</div>`; return; }
+      const filtered = creds.filter(c2 => {
+        if (src && (c2.source || "") !== src) return false;
+        if (hasPw && !(c2.password || c2.data)) return false;
+        const text = hay(c2.email, c2.target, c2.password, c2.database_name, c2.proof, c2.source);
+        return (!q || text.includes(q)) && matchGlobal(text);
+      });
+      body.innerHTML = filtered.length ? `<div class="tbl-wrap"><table><thead><tr><th>Account</th><th>Password</th><th>Exposed corpus</th><th>Breach</th><th>Source</th></tr></thead><tbody>${filtered.map(c2 => {
+        const acct = c2.email || c2.target || "—";
+        const pass = c2.password || c2.data || "";
+        const xon = c2.password_corpus || {}, hibp = c2.password_corpus_hibp || {};
+        const parts = [];
+        if (xon.exposed === true) parts.push("XposedOrNot");
+        if (hibp.exposed === true) parts.push(`HIBP (${hibp.count || 0})`);
+        const exposed = parts.length ? `<span class="pill-exp">${esc(parts.join(", "))}</span>` : `<span class="pill-exp none">${pass ? "not found" : "—"}</span>`;
+        return `<tr><td class="mono">${acct !== "—" ? copyable(acct) : "—"}</td><td class="cred-pass ${revealed ? "" : "masked"}">${revealed && pass ? copyable(pass) : esc(maskPw(pass))}</td><td>${exposed}</td><td>${esc(c2.database_name || c2.proof || "—")}</td><td>${esc(c2.source)}</td></tr>`;
+      }).join("")}</tbody></table></div>` : `<div class="empty">No credentials match the filter.</div>`;
+    }
+    document.getElementById("credsNote").textContent = creds.length ? `${creds.length} sample(s) — rotate these passwords.` : "";
+    document.getElementById("revealBtn").addEventListener("click", () => {
+      revealed = !revealed;
+      document.getElementById("revealBtn").textContent = revealed ? "Hide passwords" : "Reveal passwords";
+      renderCreds();
+    });
+
+    // --- infostealer ---
+    const stealers = DATA.infostealer || [];
+    if (!stealers.length) document.getElementById("stealerBody").innerHTML = `<div class="empty">No infostealer infections found (HudsonRock).</div>`;
+    else document.getElementById("stealerBody").innerHTML = stealers.map(s => `<div class="lcard stealer"><div class="grid">
+        <div class="kv"><div class="k">Machine</div><div class="v">${esc(s.computer || "—")}</div></div>
+        <div class="kv"><div class="k">OS</div><div class="v">${esc(s.os || "—")}</div></div>
+        <div class="kv"><div class="k">Compromised</div><div class="v">${esc((s.date || "").slice(0, 10) || "—")}</div></div></div>
+        ${(s.top_logins || []).filter(Boolean).length ? `<div class="tags" style="margin-top:0.5rem">${s.top_logins.filter(Boolean).map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>` : ""}</div>`).join("");
+    const cross = DATA.stealer_crosschecks || [];
+    if (cross.length) document.getElementById("stealerCrossBody").innerHTML = cross.map(h => `<div class="lcard recovery mono">Stub <strong>${esc(h.stealer_stub)}</strong> cross-check: ${h.matches.map(m => `${esc(m.password)} (${esc(m.database_name || "?")})`).join("; ")}</div>`).join("");
+    if (!stealers.length && !cross.length) document.getElementById("sec-stealer").style.display = "none";
+
+    // --- phone ---
+    const phone = DATA.phone || {};
+    const hasPhone = phone.country || phone.carrier || (phone.formats && Object.keys(phone.formats).length) || (phone.dorks || []).length || (phone.recovered_from_presence || []).length;
+    if (!hasPhone) {
+      document.getElementById("phoneBody").innerHTML = `<div class="empty">No phone intelligence.</div>`;
+      if (DATA.type !== "phone") document.getElementById("sec-phone").style.display = "none";
+    } else {
+      const kv = [];
+      if (phone.country) kv.push(["Country", phone.country]);
+      if (phone.carrier) kv.push(["Carrier", phone.carrier]);
+      Object.entries(phone.formats || {}).forEach(([k, v]) => kv.push([k, v]));
+      (phone.recovered_from_presence || []).forEach((v, i) => kv.push(["Recovered #" + (i + 1), v]));
+      let html = `<div class="grid">${kv.map(([k, v]) => `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>`;
+      if ((phone.dorks || []).length) html += `<div class="tags" style="margin-top:0.6rem">${phone.dorks.slice(0, 20).map(d => `<a class="tag" href="${esc(d)}" target="_blank" rel="noopener">dork ↗</a>`).join("")}</div>`;
+      document.getElementById("phoneBody").innerHTML = html;
+      document.getElementById("sec-phone").setAttribute("open", "");
+    }
+
+    // --- onion ---
+    const onion = DATA.onion || [];
+    const onionMeta = DATA.onion_meta || {};
+    if (!onion.length) {
+      let msg = "No onion hits.";
+      if (onionMeta.timed_out) msg = "OnionSearch timed out.";
+      else if (onionMeta.skipped_reason) msg = `OnionSearch skipped (${onionMeta.skipped_reason}).`;
+      document.getElementById("onionBody").innerHTML = `<div class="empty">${esc(msg)}</div>`;
+    } else {
+      document.getElementById("sec-onion").setAttribute("open", "");
+      document.getElementById("onionBody").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Engine</th><th>Title</th><th>URL</th></tr></thead><tbody>${onion.map(o => `<tr><td>${esc(o.engine || "—")}</td><td>${esc(o.title || "—")}</td><td><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.url)}</a></td></tr>`).join("")}</tbody></table></div>`;
+    }
+
+    // --- pastes ---
+    const pastes = DATA.pastes || [];
+    if (!pastes.length) document.getElementById("pastesBody").innerHTML = `<div class="empty">No Pastebin dumps found (psbdmp.ws).</div>`;
+    else {
+      document.getElementById("sec-pastes").setAttribute("open", "");
+      document.getElementById("pastesBody").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Tags</th><th>Length</th><th>Dump</th></tr></thead><tbody>${pastes.map(p => `<tr><td>${esc(p.time || "—")}</td><td>${esc(p.tags || "—")}</td><td>${esc(p.length || 0)}</td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></td></tr>`).join("")}</tbody></table></div>`;
+    }
+
+    // --- meta ---
+    const meta = DATA.meta || {};
+    document.getElementById("metaBody").innerHTML = `<div class="grid" style="margin-bottom:0.85rem">
+        <div class="kv"><div class="k">Tools run</div><div class="v">${esc((meta.tools_run || []).join(", ") || "—")}</div></div>
+        <div class="kv"><div class="k">OK</div><div class="v">${esc((meta.ok || []).join(", ") || "—")}</div></div>
+        <div class="kv"><div class="k">Skipped</div><div class="v">${esc((meta.skipped || []).join(", ") || "—")}</div></div>
+        <div class="kv"><div class="k">Failed</div><div class="v">${esc((meta.failed || []).join(", ") || "—")}</div></div>
+      </div><pre class="log">${esc(meta.collect_log || "(no collect log)")}</pre>`;
+
+    // --- run all renderers ---
+    renderFindings(); renderEmails(); renderProfiles(); renderPresence(); renderBreaches(); renderCreds();
+
+    // --- nav build (only for visible sections) + counts + scrollspy ---
+    const NAV = [
+      ["sec-identity", "Identity", "identity"], ["sec-findings", "All findings", "findings"],
+      ["sec-emails", "Ranked emails", "emails"],
+      ["sec-analytics", "Risk analytics", null], ["sec-breaches", "Breaches", "breaches"],
+      ["sec-profiles", "Profiles", "profiles"], ["sec-related", "Related", "related"],
+      ["sec-recovery", "Recovery", "recovery"], ["sec-stealer", "Infostealer", "stealer"],
+      ["sec-onion", "Dark web", "onion"], ["sec-pastes", "Pastes", "pastes"],
+      ["sec-presence", "Presence", "presence"], ["sec-inconclusive", "Inconclusive", "inconclusive"],
+      ["sec-phone", "Phone", null], ["sec-meta", "Sources", null],
+    ];
+    const COUNTS = {
+      identity: (ident.emails || []).length + (ident.phones || []).length + (ident.usernames || []).length,
+      findings: ALL_FINDINGS.length, emails: ranking.length,
+      breaches: breaches.length + creds.length, profiles: cards.length, related: related.length,
+      recovery: recoveries.length, stealer: stealers.length + cross.length, onion: onion.length,
+      pastes: pastes.length, presence: (DATA.presence || []).length, inconclusive: inc.length,
+    };
+    document.querySelectorAll(".card-count[data-count]").forEach(elm => {
+      const key = elm.getAttribute("data-count");
+      if (COUNTS[key] != null) elm.textContent = COUNTS[key];
+      else elm.remove();
+    });
+    const alarmSections = new Set();
+    if ((c.credentials || 0) > 0 || (c.breaches || 0) > 0) alarmSections.add("sec-breaches");
+    if (stealers.length) alarmSections.add("sec-stealer");
+    if (pastes.length) alarmSections.add("sec-pastes");
+    if (onion.length) alarmSections.add("sec-onion");
+
+    const nav = document.getElementById("navJump");
+    NAV.forEach(([id, label, countKey]) => {
+      const sec = document.getElementById(id);
+      if (!sec || sec.style.display === "none") return;
+      const cnt = countKey && COUNTS[countKey] != null ? `<span class="cnt">${COUNTS[countKey]}</span>` : "";
+      const a = document.createElement("a");
+      a.href = "#" + id;
+      a.className = alarmSections.has(id) ? "alarm" : "";
+      a.dataset.sec = id;
+      a.innerHTML = `<span class="dot"></span><span class="txt">${esc(label)}</span>${cnt}`;
+      a.addEventListener("click", () => { sec.setAttribute("open", ""); closeDrawer(); });
+      nav.appendChild(a);
+    });
+
+    // scrollspy
+    const navLinks = new Map([...nav.querySelectorAll("a")].map(a => [a.dataset.sec, a]));
+    const spy = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) { navLinks.forEach(l => l.classList.remove("active")); const l = navLinks.get(en.target.id); if (l) l.classList.add("active"); } });
+    }, { rootMargin: "-15% 0px -70% 0px", threshold: 0 });
+    navLinks.forEach((_, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
+
+    // --- expand / collapse all ---
+    const allCards = () => document.querySelectorAll("details.card");
+    document.getElementById("expandAll").addEventListener("click", () => allCards().forEach(d => d.setAttribute("open", "")));
+    document.getElementById("collapseAll").addEventListener("click", () => allCards().forEach(d => d.removeAttribute("open")));
+
+    // --- global search: filter renderers + auto-open cards when searching ---
+    const searchable = ["sec-findings", "sec-emails", "sec-breaches", "sec-profiles", "sec-presence"];
+    document.getElementById("globalSearch").addEventListener("input", e => {
+      FILTER.global = (e.target.value || "").trim().toLowerCase();
+      renderFindings(); renderEmails(); renderBreaches(); renderCreds(); renderPresence(); renderProfiles();
+      if (FILTER.global) searchable.forEach(id => document.getElementById(id)?.setAttribute("open", ""));
+    });
+
+    // --- per-section input listeners ---
+    document.getElementById("findingsFilter").addEventListener("input", renderFindings);
+    document.getElementById("findingsType").addEventListener("change", renderFindings);
+    ["emailFilter", "emailMinScore", "emailDomain", "emailKind"].forEach(id => { const n = document.getElementById(id); n.addEventListener("input", renderEmails); n.addEventListener("change", renderEmails); });
+    document.getElementById("breachFilter").addEventListener("input", renderBreaches);
+    ["credFilter", "credSource", "credHasPw"].forEach(id => { const n = document.getElementById(id); n.addEventListener("input", renderCreds); n.addEventListener("change", renderCreds); });
+    document.getElementById("profileFilter").addEventListener("input", renderProfiles);
+    document.getElementById("presenceFilter").addEventListener("input", renderPresence);
+    document.getElementById("presenceSource").addEventListener("change", renderPresence);
+
+    // --- mobile drawer ---
+    function closeDrawer() { document.body.classList.remove("nav-open"); }
+    document.getElementById("burger")?.addEventListener("click", () => document.body.classList.toggle("nav-open"));
+    document.getElementById("scrim")?.addEventListener("click", closeDrawer);
+
+    // --- keyboard: "/" focus search, Esc clears ---
+    document.addEventListener("keydown", e => {
+      const gs = document.getElementById("globalSearch");
+      if (e.key === "/" && document.activeElement !== gs && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); gs.focus(); }
+      else if (e.key === "Escape" && document.activeElement === gs) { gs.value = ""; gs.dispatchEvent(new Event("input")); gs.blur(); }
+    });
+  </script>
+</body>
+</html>

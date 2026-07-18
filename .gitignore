@@ -1,0 +1,74 @@
+# =============================================================================
+# Heimdall — never commit secrets or collected OSINT dossiers
+# =============================================================================
+
+# --- Secrets / credentials ---
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+**/credentials.ini
+**/credentials.txt
+**/secrets.json
+**/secrets.yml
+**/secrets.yaml
+
+# --- Local-only dossiers (may contain passwords / PII) ---
+dashboards/
+
+# --- Tool clones / venvs installed by setup_tools.sh ---
+maigret/
+holehe/
+h8mail/
+OnionSearch/
+phoneinfoga/
+tor-bin/
+sherlock/
+user-scanner/
+socialscan/
+ghunt/
+ignorant/
+toutatis/
+pwndb/
+Osintgram/
+
+# --- Skill-local helper venv ---
+.agents/skills/heimdall/venv/
+.cursor/skills/heimdall/venv/
+.claude/skills/heimdall/venv/
+.github/skills/heimdall/venv/
+
+# --- Python / local envs ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+
+# --- Blanket collect/output dirs ---
+**/output/
+**/results/
+reports/
+**/_collect_log.txt
+**/*.log
+
+# --- OS / editor junk ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
