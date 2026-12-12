@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate candidate emails from a username for Holehe confirmation.
+"""Generate candidate emails from a username for presence confirmation (user-scanner; Holehe opt-in).
 
 Usage: generate_email_candidates.py <username> <out_dir>
 Env:

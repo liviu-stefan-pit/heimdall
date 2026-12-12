@@ -69,7 +69,7 @@ Open **this repository root** as the workspace. Then invoke `/heimdall` or ask t
 1. **Output is sensitive.** Dashboards can contain plaintext password samples from public leak indexes, recovery hints, emails, phones, and profile data. `dashboards/` is gitignored for a reason. Do not commit or share it.
 2. **Password checks are k-anonymous.** Heimdall never sends plaintext passwords to HIBP or XposedOrNot. Only a hash prefix leaves the machine. Still: treat any recovered password as compromised and rotate it elsewhere.
 3. **Secrets stay local.** Put tokens/cookies in a gitignored `.env`. Never paste session IDs or passwords into the agent chat.
-4. **Tor is only for OnionSearch.** Clearweb APIs (breach APIs, Gravatar, Holehe, etc.) intentionally unset proxy env vars so they do not go through Tor.
+4. **Tor is only for OnionSearch.** Clearweb APIs (breach APIs, Gravatar, user-scanner, etc.) intentionally unset proxy env vars so they do not go through Tor.
 5. **Opt-in auth tools.** GHunt (Google cookies) and h8mail (local breach corpora) are **not** installed by default. Enable them only if you understand what you are giving them.
 6. **Third-party sites will see your IP** (or Tor exit, for onion search). Rate limits and bans are possible.
 7. **False positives.** Presence hits, paste matches, and fuzzy COMB lines are leads — not proof.
@@ -80,8 +80,10 @@ Open **this repository root** as the workspace. Then invoke `/heimdall` or ask t
 
 - Common usernames produce huge, mostly useless result sets.
 - Free APIs change, rate-limit, or break without notice (`psbdmp`, LeakCheck, HudsonRock, etc.).
-- Maigret / Holehe / Sherlock can take **many minutes**. A username run often lands in the **5–15+ minute** range depending on network and timeouts.
+- Maigret / user-scanner / Sherlock can take **many minutes**. A username run often lands in the **5–15+ minute** range depending on network and timeouts.
 - Sherlock is slow and overlaps Maigret — off by default.
+- Holehe has had no upstream commits since 2024 — off by default (`HEIMDALL_USE_HOLEHE=1`). OnionSearch (2023) and h8mail (2022) are also unmaintained upstream; expect decay.
+- Cloned tools only update when you re-run setup with `HEIMDALL_UPDATE=1`.
 - OnionSearch needs a working Tor SOCKS port (`127.0.0.1:9050`). If Tor is down, onion search is skipped; the rest continues.
 - Phone path needs a parseable number (or `HEIMDALL_PHONE_COUNTRY_CODE`).
 - Windows: scripts are Bash; PhoneInfoga download in setup targets Linux. Use **WSL2**.
@@ -94,9 +96,9 @@ Open **this repository root** as the workspace. Then invoke `/heimdall` or ask t
 | Phase | What happens | Typical time |
 | --- | --- | --- |
 | `setup_tools.sh` | Clones tools, creates venvs, tries to start Tor | several minutes first run |
-| Username collect | Maigret (often longest) + scanners + breach APIs + Holehe candidates | often 5–15+ minutes |
-| Email collect | Holehe + scanners + Gravatar + breach APIs + optional pivots | several minutes |
-| Phone collect | PhoneInfoga + ignorant + breach APIs | usually shorter |
+| Username collect | Maigret (often longest) + scanners + breach APIs + email candidate checks | often 5–15+ minutes |
+| Email collect | user-scanner + Gravatar + breach APIs + optional pivots | several minutes |
+| Phone collect | PhoneInfoga + phonsint + breach APIs | usually shorter |
 | Merge / dashboard | JSON merge + optional k-anon password corpus checks | seconds to a few minutes if many passwords |
 
 Heartbeats like `waiting on: maigret …` mean it is still working, not frozen.
@@ -116,7 +118,7 @@ AGENTS.md                    # short agent pointer + safety notes
 CREDITS.md                   # full attribution links
 LICENSE                      # MIT
 dashboards/                  # created at runtime — local only, gitignored
-maigret/, holehe/, …         # created by setup — gitignored
+maigret/, user-scanner/, …   # created by setup — gitignored
 ```
 
 ---
@@ -222,13 +224,19 @@ bash .agents/skills/heimdall/scripts/setup_tools.sh
 What this does (high level):
 
 - Tries to ensure Tor SOCKS on `127.0.0.1:9050` (system Tor or portable bundle under `tor-bin/`)
-- Clones and venv-installs: Maigret, Holehe, OnionSearch, user-scanner, ignorant (+ `phonenumbers`), socialscan
+- Clones and venv-installs: Maigret, OnionSearch, user-scanner, phonsint
 - Downloads PhoneInfoga Linux binary into `phoneinfoga/`
 - Creates a small Heimdall helper venv (e.g. `pycryptodome` for k-anon checks)
-- Skips GHunt / h8mail unless you set install flags
+- Skips GHunt / h8mail / Holehe unless you set their flags
 - Optionally clones Sherlock if `HEIMDALL_USE_SHERLOCK=1`
 
 First setup needs network and can take several minutes. Re-running is mostly idempotent.
+
+To pull upstream fixes into the already-cloned tools (their site modules break and get fixed constantly):
+
+```bash
+HEIMDALL_UPDATE=1 bash .agents/skills/heimdall/scripts/setup_tools.sh
+```
 
 ### 4. Open the repo in your editor
 
@@ -263,15 +271,15 @@ Use a local browser or a tiny local HTTP server. Do not host that folder publicl
 
 | Type | Default collectors |
 | --- | --- |
-| Username | Maigret, user-scanner, free breach APIs (+ pastes), GitHub email hints, OnionSearch (bg), then Gmail/Yahoo Holehe candidates |
-| Email | Holehe, user-scanner, socialscan, Gravatar, breach APIs (+ pastes), optional username pivots |
-| Phone | PhoneInfoga, ignorant, breach APIs (+ pastes) |
+| Username | Maigret, user-scanner, free breach APIs (+ pastes), GitHub email hints, OnionSearch (bg), then Gmail/Yahoo email candidates checked with user-scanner |
+| Email | user-scanner, Gravatar, breach APIs (+ pastes), optional username pivots |
+| Phone | PhoneInfoga, phonsint, breach APIs (+ pastes) |
 
 **Free breach / paste / stealer APIs (no key):** XposedOrNot (email), HudsonRock, LeakCheck public, ProxyNova COMB, psbdmp.ws.
 
 **Password corpus checks (k-anon):** XposedOrNot + Have I Been Pwned Pwned Passwords range API.
 
-**Opt-in / optional:** Sherlock, sn0int, GHunt, h8mail, local accounts import file.
+**Opt-in / optional:** Holehe, Sherlock, sn0int, GHunt, h8mail, local accounts import file.
 
 Exit convention for collectors: `0` = ok / soft empty · `2` = intentional skip · other = failed (run continues when possible).
 
@@ -287,6 +295,8 @@ See `.env.example` for the full commented list. Common ones:
 | `HEIMDALL_TOOL_TIMEOUT` | Global per-tool timeout seconds |
 | `HEIMDALL_TOOL_TIMEOUT_MAIGRET` | Maigret timeout (default 300) |
 | `HEIMDALL_USE_SHERLOCK` | `1` to also run Sherlock |
+| `HEIMDALL_USE_HOLEHE` | `1` to also install/run Holehe (stale upstream) |
+| `HEIMDALL_UPDATE` | `1` when running setup: pull upstream fixes for cloned tools |
 | `HEIMDALL_USE_SN0INT` | `1` if `sn0int` is installed on PATH |
 | `HEIMDALL_ONION_TIMEOUT` | OnionSearch wall clock |
 | `HEIMDALL_PASTE_LIMIT` | Max paste hits kept |
@@ -319,13 +329,12 @@ Heimdall is glue. The useful work belongs to the upstream projects and free APIs
 Major building blocks:
 
 - [Maigret](https://github.com/soxoj/maigret) — username presence / profile extraction  
-- [Holehe](https://github.com/megadose/holehe) — email → site registration checks  
-- [ignorant](https://github.com/megadose/ignorant) — phone existence checks  
+- [phonsint](https://github.com/kaifcodec/phonsint) — phone existence checks  
 - [OnionSearch](https://github.com/megadose/OnionSearch) — dark-web search via Tor  
 - [user-scanner](https://github.com/kaifcodec/user-scanner) — username/email scanning  
-- [socialscan](https://github.com/iojw/socialscan) — username/email availability  
 - [PhoneInfoga](https://github.com/sundowndev/phoneinfoga) — phone OSINT  
 - [Sherlock](https://github.com/sherlock-project/sherlock) — optional username hunt  
+- [Holehe](https://github.com/megadose/holehe) — optional email → site registration checks (stale upstream)  
 - [GHunt](https://github.com/mxrch/GHunt) — optional Google account OSINT (cookies)  
 - [h8mail](https://github.com/khast3x/h8mail) — optional local breach hunting  
 - [sn0int](https://github.com/kpcyrd/sn0int) — optional (must install yourself)  

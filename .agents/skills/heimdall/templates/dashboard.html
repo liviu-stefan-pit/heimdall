@@ -441,7 +441,7 @@
         <details class="card" id="sec-emails" open>
           <summary class="card-head"><span class="card-title"><span class="bar-ico">◈</span>Ranked emails</span><span class="card-count" data-count="emails"></span><span class="chev">›</span></summary>
           <div class="card-body">
-            <p class="card-hint">Ranked by how often each address appears linked to this target. Holehe hits are presence leads, not ownership proof.</p>
+            <p class="card-hint">Ranked by how often each address appears linked to this target. Candidate presence hits are presence leads, not ownership proof.</p>
             <div class="toolbar">
               <input type="search" id="emailFilter" placeholder="Filter emails…" />
               <input type="number" id="emailMinScore" min="0" step="0.5" value="0" title="Min score" />
@@ -450,7 +450,7 @@
                 <option value="">All sources</option>
                 <option value="breach">Breach</option>
                 <option value="profile">Profile</option>
-                <option value="holehe">Holehe</option>
+                <option value="holehe">Candidate presence</option>
                 <option value="github">GitHub</option>
                 <option value="web">Web / onion / paste</option>
                 <option value="recovery">Recovery</option>
@@ -666,7 +666,7 @@
       const domain = document.getElementById("emailDomain").value;
       const kind = document.getElementById("emailKind").value;
       const body = document.getElementById("emailsBody");
-      if (!ranking.length) { body.innerHTML = `<div class="empty">No linked emails found. Free OSINT uses breaches, public profiles, GitHub, Gravatar, and Gmail/Yahoo candidate + Holehe presence.</div>`; return; }
+      if (!ranking.length) { body.innerHTML = `<div class="empty">No linked emails found. Free OSINT uses breaches, public profiles, GitHub, Gravatar, and Gmail/Yahoo candidate presence checks.</div>`; return; }
       const rows = ranking.filter(r => {
         const email = r.email || "";
         if (minScore && (r.score || 0) < minScore) return false;

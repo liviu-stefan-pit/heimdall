@@ -435,15 +435,22 @@ except Exception:
   done
 }
 
-# Username → email follow-up: candidates + Holehe batch (after parallel wave)
+# Username → email follow-up: candidates + presence batch (after parallel wave).
+# user-scanner (maintained) is the default checker; the stale Holehe batch is
+# opt-in via HEIMDALL_USE_HOLEHE=1.
 run_username_email_followup() {
-  echo "[heimdall] email candidates + Holehe batch…"
+  echo "[heimdall] email candidates + user-scanner batch…"
   run_tool email_candidates "$PY_SYS" "$SCRIPT_DIR/generate_email_candidates.py" "$TARGET"
   local cand_txt="$RAW/email_candidates/candidates.txt"
   if [[ -f "$cand_txt" && -s "$cand_txt" ]]; then
-    run_tool holehe_candidates bash "$SCRIPT_DIR/run_holehe_batch.sh" "$cand_txt"
+    run_tool email_candidates_scan bash "$SCRIPT_DIR/run_user_scanner_batch.sh" "$cand_txt"
+    if [[ "${HEIMDALL_USE_HOLEHE:-0}" == "1" ]]; then
+      run_tool holehe_candidates bash "$SCRIPT_DIR/run_holehe_batch.sh" "$cand_txt"
+    else
+      status_append "$DASH/_skipped.txt" "holehe_candidates:skipped:use_HEIMDALL_USE_HOLEHE=1"
+    fi
   else
-    status_append "$DASH/_skipped.txt" "holehe_candidates:skipped:no_candidates"
+    status_append "$DASH/_skipped.txt" "email_candidates_scan:skipped:no_candidates"
   fi
 }
 
@@ -467,7 +474,6 @@ case "$TYPE" in
     fi
     run_tool_bg maigret bash "$SCRIPT_DIR/run_maigret.sh" "$TARGET"
     run_tool_bg user_scanner_username bash "$SCRIPT_DIR/run_user_scanner.sh" username "$TARGET"
-    status_append "$DASH/_skipped.txt" "socialscan:skipped:username_path"
     run_tool_bg breach_apis bash "$SCRIPT_DIR/run_breach_apis.sh" "$QUERY" "$TYPE"
     run_tool_bg github_hints "$PY_SYS" "$SCRIPT_DIR/run_github_email_hints.py" "$TARGET"
     if [[ "${HEIMDALL_USE_SN0INT:-}" == "1" ]]; then
@@ -483,9 +489,13 @@ case "$TYPE" in
     if should_run_onion; then
       start_onion_bg "$QUERY"
     fi
-    run_tool_bg holehe bash "$SCRIPT_DIR/run_holehe.sh" "$TARGET"
+    # Holehe is stale upstream (last commit 2024) — opt-in via HEIMDALL_USE_HOLEHE=1
+    if [[ "${HEIMDALL_USE_HOLEHE:-0}" == "1" ]]; then
+      run_tool_bg holehe bash "$SCRIPT_DIR/run_holehe.sh" "$TARGET"
+    else
+      status_append "$DASH/_skipped.txt" "holehe:skipped:use_HEIMDALL_USE_HOLEHE=1"
+    fi
     run_tool_bg user_scanner_email bash "$SCRIPT_DIR/run_user_scanner.sh" email "$TARGET"
-    run_tool_bg socialscan bash "$SCRIPT_DIR/run_socialscan.sh" "$TARGET"
     run_tool_bg gravatar "$PY_SYS" "$SCRIPT_DIR/run_gravatar.py" "$TARGET"
     run_tool_bg breach_apis bash "$SCRIPT_DIR/run_breach_apis.sh" "$QUERY" "$TYPE"
     if [[ -n "${HAKARMAN_BREACH_DIR:-}" && -d "${HAKARMAN_BREACH_DIR}" ]]; then
@@ -506,7 +516,7 @@ case "$TYPE" in
   phone)
     status_append "$DASH/_skipped.txt" "onionsearch:skipped:phone_target"
     run_tool_bg phoneinfoga bash "$SCRIPT_DIR/run_phoneinfoga.sh" "$TARGET"
-    run_tool_bg ignorant bash "$SCRIPT_DIR/run_ignorant.sh" "$TARGET"
+    run_tool_bg phonsint bash "$SCRIPT_DIR/run_phonsint.sh" "$TARGET"
     run_tool_bg breach_apis bash "$SCRIPT_DIR/run_breach_apis.sh" "$QUERY" "$TYPE"
     # sn0int phone modules not wired — skip (email/username only)
     status_append "$DASH/_skipped.txt" "sn0int:skipped:phone_unsupported"

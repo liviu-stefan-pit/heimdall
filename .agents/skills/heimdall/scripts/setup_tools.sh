@@ -16,7 +16,25 @@ bash "$SCRIPT_DIR/ensure_tor.sh" || {
 clone_if_missing() {
   local dir="$1" url="$2"
   if [[ -d "$ROOT/$dir/.git" ]]; then
-    log "$dir already cloned"
+    if [[ "${HEIMDALL_UPDATE:-0}" == "1" ]]; then
+      # Pull upstream fixes; if the clone moved, drop its venv so the install
+      # block below rebuilds it against the new code.
+      local before after
+      before="$(git -C "$ROOT/$dir" rev-parse HEAD 2>/dev/null || true)"
+      if git -C "$ROOT/$dir" pull --ff-only --quiet; then
+        after="$(git -C "$ROOT/$dir" rev-parse HEAD 2>/dev/null || true)"
+        if [[ "$before" != "$after" ]]; then
+          log "$dir updated ${before:0:7} → ${after:0:7} — rebuilding venv"
+          rm -rf "$ROOT/$dir/venv"
+        else
+          log "$dir already up to date"
+        fi
+      else
+        log "WARN: could not update $dir — keeping current version"
+      fi
+    else
+      log "$dir already cloned (HEIMDALL_UPDATE=1 to pull upstream fixes)"
+    fi
     return 0
   fi
   if [[ -d "$ROOT/$dir" ]]; then
@@ -90,27 +108,25 @@ if [[ ! -x "$ROOT/maigret/venv/bin/maigret" ]]; then
   (cd "$ROOT/maigret" && uv venv venv && uv pip install . --python venv/bin/python) || true
 fi
 
-# --- Holehe (required for email path + username email candidates) ---
-clone_if_missing holehe https://github.com/megadose/holehe.git
-if [[ ! -x "$ROOT/holehe/venv/bin/holehe" ]]; then
-  log "Installing Holehe venv…"
-  (cd "$ROOT/holehe" && uv venv venv && uv pip install -e . --python venv/bin/python) || \
-  (cd "$ROOT/holehe" && uv venv venv && uv pip install . --python venv/bin/python) || true
+# --- Holehe (opt-in; stale upstream since 2024 — user-scanner covers the email path) ---
+if [[ "${HEIMDALL_USE_HOLEHE:-0}" == "1" ]]; then
+  clone_if_missing holehe https://github.com/megadose/holehe.git
+  if [[ ! -x "$ROOT/holehe/venv/bin/holehe" ]]; then
+    log "Installing Holehe venv…"
+    (cd "$ROOT/holehe" && uv venv venv && uv pip install -e . --python venv/bin/python) || \
+    (cd "$ROOT/holehe" && uv venv venv && uv pip install . --python venv/bin/python) || true
+  fi
+else
+  log "Skipping Holehe (set HEIMDALL_USE_HOLEHE=1 to enable; stale upstream)"
 fi
 
-# --- ignorant (phone → Amazon/Instagram/Snapchat existence; free, no key) ---
-clone_if_missing ignorant https://github.com/megadose/ignorant.git
-if [[ ! -x "$ROOT/ignorant/venv/bin/python" ]]; then
-  log "Installing ignorant venv…"
-  (cd "$ROOT/ignorant" && uv venv venv && uv pip install -e . --python venv/bin/python) || \
-  (cd "$ROOT/ignorant" && uv venv venv && uv pip install . --python venv/bin/python) || \
-  (cd "$ROOT/ignorant" && uv venv venv && uv pip install ignorant --python venv/bin/python) || true
-fi
-# phonenumbers is needed to split country code from the national number
-if [[ -x "$ROOT/ignorant/venv/bin/python" ]]; then
-  "$ROOT/ignorant/venv/bin/python" -c "import phonenumbers" 2>/dev/null || \
-    uv pip install phonenumbers --python "$ROOT/ignorant/venv/bin/python" >/dev/null 2>&1 || \
-    "$ROOT/ignorant/venv/bin/pip" install phonenumbers >/dev/null 2>&1 || true
+# --- phonsint (phone → account existence; free, no key, silent modules only) ---
+clone_if_missing phonsint https://github.com/kaifcodec/phonsint.git
+if [[ ! -x "$ROOT/phonsint/venv/bin/phonsint" ]]; then
+  log "Installing phonsint venv…"
+  (cd "$ROOT/phonsint" && uv venv venv && uv pip install -e . --python venv/bin/python) || \
+  (cd "$ROOT/phonsint" && uv venv venv && uv pip install . --python venv/bin/python) || \
+  (cd "$ROOT/phonsint" && uv venv venv && uv pip install phonsint --python venv/bin/python) || true
 fi
 
 # --- Sherlock (optional; only if already present or HEIMDALL_USE_SHERLOCK=1) ---
@@ -146,15 +162,6 @@ if [[ -x "$ROOT/user-scanner/venv/bin/python" ]]; then
   uv pip install pycryptodome --python "$ROOT/user-scanner/venv/bin/python" >/dev/null 2>&1 || true
 fi
 
-# --- socialscan ---
-if [[ ! -d "$ROOT/socialscan" ]]; then
-  mkdir -p "$ROOT/socialscan"
-fi
-if [[ ! -x "$ROOT/socialscan/venv/bin/python" ]]; then
-  log "Installing socialscan venv…"
-  (cd "$ROOT/socialscan" && uv venv venv && uv pip install socialscan --python venv/bin/python) || true
-fi
-
 # --- GHunt (opt-in; needs Google cookies at runtime) ---
 if [[ "${HEIMDALL_INSTALL_GHUNT:-0}" == "1" ]]; then
   clone_if_missing ghunt https://github.com/mxrch/GHunt.git
@@ -178,7 +185,9 @@ log "Optional: export HEIMDALL_ONION_TIMEOUT=60  (OnionSearch background wall-cl
 log "Optional: export HEIMDALL_PARALLEL=6 HEIMDALL_TOOL_TIMEOUT=180 HEIMDALL_EMAIL_CANDIDATE_LIMIT=2"
 log "Optional: export HEIMDALL_TOOL_TIMEOUT_MAIGRET=300  (per-tool timeout override; Maigret defaults to 300s)"
 log "Optional: export HEIMDALL_PASTE_LIMIT=50  (max psbdmp Pastebin dumps kept)"
-log "Optional: export HEIMDALL_PHONE_COUNTRY_CODE=40  (help ignorant split a bare national number)"
+log "Optional: export HEIMDALL_PHONE_COUNTRY_CODE=40  (prefix for a bare national number in phonsint)"
+log "Optional: export HEIMDALL_USE_HOLEHE=1 to also install/run Holehe (stale upstream)"
+log "Optional: HEIMDALL_UPDATE=1 bash setup_tools.sh  (pull upstream fixes for all cloned tools)"
 log "Optional: export HEIMDALL_USE_SHERLOCK=1 to also run Sherlock (slow)"
 log "Opt-in installs (need auth/local data): HEIMDALL_INSTALL_GHUNT=1, HEIMDALL_INSTALL_H8MAIL=1"
 echo "OK"

@@ -7,11 +7,10 @@ Heimdall orchestrates other people’s work. Credit belongs upstream. Links belo
 | Project | Role in Heimdall | Link |
 | --- | --- | --- |
 | Maigret | Username presence + public profile fields | https://github.com/soxoj/maigret |
-| Holehe | Email registration checks across sites | https://github.com/megadose/holehe |
-| ignorant | Phone existence checks (e.g. Amazon / Instagram / Snapchat modules) | https://github.com/megadose/ignorant |
+| Holehe | Optional (`HEIMDALL_USE_HOLEHE=1`): email registration checks across sites | https://github.com/megadose/holehe |
+| phonsint | Phone existence checks (Amazon / Facebook / Instagram / Microsoft / Zoho modules) | https://github.com/kaifcodec/phonsint |
 | OnionSearch | Dark-web / onion search engines via Tor | https://github.com/megadose/OnionSearch |
 | user-scanner | Username and email scanning | https://github.com/kaifcodec/user-scanner |
-| socialscan | Username / email availability checks | https://github.com/iojw/socialscan |
 | PhoneInfoga | Phone number OSINT (free scanners) | https://github.com/sundowndev/phoneinfoga |
 | Sherlock | Optional username hunt (slow; overlaps Maigret) | https://github.com/sherlock-project/sherlock |
 | GHunt | Optional Google account OSINT (requires cookies) | https://github.com/mxrch/GHunt |
@@ -38,7 +37,7 @@ Heimdall orchestrates other people’s work. Credit belongs upstream. Links belo
 | Library | Role | Link |
 | --- | --- | --- |
 | pycryptodome | Hashing helpers for k-anon password checks | https://www.pycryptodome.org/ |
-| phonenumbers | Parse / split phone country code for ignorant | https://github.com/daviddrysdale/python-phonenumbers |
+| phonenumbers | Parse / split phone country code (phonsint dependency) | https://github.com/daviddrysdale/python-phonenumbers |
 
 ## Intentionally not used / removed from default path
 

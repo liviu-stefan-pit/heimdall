@@ -282,8 +282,60 @@ def parse_holehe(raw: Path) -> dict:
     }
 
 
+_PHONSINT_EMAIL_KEYS = ("masked_email", "email", "recovery_email")
+_PHONSINT_PHONE_KEYS = ("masked_phone", "recovery_phone")
+
+
+def parse_phonsint(raw: Path) -> dict:
+    """Parse raw/phonsint/results.json (phone → account existence + recovery hints)."""
+    data = load_json(raw / "phonsint" / "results.json")
+    found = []
+    inconclusive = []
+    recovery = []
+    rows = data if isinstance(data, list) else []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        site = r.get("site_name") or ""
+        extra = r.get("extra") if isinstance(r.get("extra"), dict) else {}
+        email_rec = next((str(extra[k]).strip() for k in _PHONSINT_EMAIL_KEYS if extra.get(k)), "")
+        phone_rec = next((str(extra[k]).strip() for k in _PHONSINT_PHONE_KEYS if extra.get(k)), "")
+        base = {
+            "site": site,
+            "domain": "",
+            "url": r.get("url") or "",
+            "username": str(extra.get("name") or ""),
+            "source": "phonsint",
+            "emailrecovery": email_rec,
+            "phoneNumber": phone_rec,
+        }
+        status = str(r.get("status") or "").strip().lower()
+        if status == "registered":
+            found.append({**base, "status": "found", "confidence": 0.85})
+            if email_rec or phone_rec:
+                recovery.append(
+                    {
+                        "site": site,
+                        "recovery_email": email_rec,
+                        "recovery_phone": phone_rec,
+                        "source": "phonsint",
+                    }
+                )
+        elif status == "error":
+            reason = str(r.get("reason") or "").lower()
+            st = "rate_limited" if "rate" in reason or "429" in reason else "error"
+            inconclusive.append({**base, "status": st, "confidence": 0.15})
+        # "not registered" / "skipped" → no signal
+    return {
+        "accounts": found,
+        "inconclusive": inconclusive,
+        "recovery_contacts": recovery,
+        "count": len(found),
+    }
+
+
 def parse_ignorant(raw: Path) -> dict:
-    """Parse raw/ignorant/results.json (phone → Amazon/Instagram/Snapchat existence)."""
+    """Legacy: re-merge old dashboards that still have raw/ignorant/ (replaced by phonsint)."""
     data = load_json(raw / "ignorant" / "results.json")
     found = []
     inconclusive = []
@@ -1302,6 +1354,31 @@ def parse_holehe_candidates(raw: Path) -> list[dict]:
     return sightings
 
 
+def parse_candidate_scan(raw: Path) -> list[dict]:
+    """Parse raw/email_candidates_scan/<n>/ (user-scanner email mode per candidate)."""
+    sightings: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    base = raw / "email_candidates_scan"
+    if not base.is_dir():
+        return sightings
+    for sub in sorted(base.iterdir()):
+        email_f = sub / "_email.txt"
+        if not sub.is_dir() or not email_f.is_file():
+            continue
+        email = email_f.read_text(encoding="utf-8", errors="replace").strip()
+        for acct in parse_user_scanner(sub).get("accounts") or []:
+            # kind "holehe" = capped candidate-presence weight in rank_emails
+            _add_sighting(
+                sightings,
+                seen,
+                email,
+                f"user_scanner:{acct.get('site') or 'unknown'}",
+                "holehe",
+                "candidate_confirmed",
+            )
+    return sightings
+
+
 def parse_github_hints(raw: Path) -> list[dict]:
     data = load_json(raw / "github_hints" / "github_hints.json")
     if not isinstance(data, dict):
@@ -1445,8 +1522,8 @@ def collect_email_sightings(
                 paste.get("url") or "",
             )
 
-    # Holehe candidate batch
-    for s in parse_holehe_candidates(raw):
+    # Candidate presence batches (user-scanner default, Holehe opt-in)
+    for s in parse_candidate_scan(raw) + parse_holehe_candidates(raw):
         _add_sighting(
             sightings,
             seen,
@@ -1850,6 +1927,8 @@ def merge(slug: str) -> dict:
         tools_run.append("github_hints")
     if (raw / "email_candidates").is_dir():
         tools_run.append("email_candidates")
+    if (raw / "email_candidates_scan").is_dir():
+        tools_run.append("email_candidates_scan")
     if (raw / "holehe_candidates").is_dir():
         tools_run.append("holehe_candidates")
 
@@ -1882,6 +1961,17 @@ def merge(slug: str) -> dict:
     for line in skipped:
         if line.startswith("onionsearch:skipped:"):
             onion_meta["skipped_reason"] = line.split(":", 2)[-1]
+
+    if (raw / "phonsint").is_dir():
+        tools_run.append("phonsint")
+        ps = safe_parse(
+            "phonsint",
+            lambda: parse_phonsint(raw),
+            {"accounts": [], "inconclusive": [], "recovery_contacts": []},
+        ) or {}
+        add_found(ps.get("accounts") or [])
+        add_inconclusive(ps.get("inconclusive") or [])
+        recovery_contacts.extend(ps.get("recovery_contacts") or [])
 
     if (raw / "ignorant").is_dir():
         tools_run.append("ignorant")
