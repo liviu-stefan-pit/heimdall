@@ -2,358 +2,289 @@
 
 ![Heimdall offline OSINT dashboard preview](docs/dashboard-preview.png)
 
-Local-only OSINT dossier skill for **Cursor**, **Claude Code**, and **VS Code / GitHub Copilot**.
+Heimdall looks up what the public internet knows about **a username, an email address, or a phone number** and puts everything it finds into one report page you open in your browser.
 
-Heimdall takes a **username**, **email**, or **phone number**, runs free collectors on your machine, merges the results into `dossier.json`, and builds an offline HTML dashboard under `dashboards/dashboard_<slug>/`.
+- It runs **on your own computer**. Nothing is uploaded anywhere.
+- It is **free**. No accounts, no API keys, no subscriptions.
+- You type **one command**, wait a few minutes, and open the report.
 
-It does not sell you “full identity resolution.” It aggregates public signals and free breach indexes. A lot of what you get will be noise, false positives, or dead ends. That is normal.
-
----
-
-## Intent and responsibility
-
-This project was **completely vibecoded** with an LLM. The goal was to learn whether an agent could wire together existing free OSINT tools into a usable local workflow — not to build stalking software, not to harm anyone, and not to promise investigative magic.
-
-**You are responsible for how you use it.**
-
-- Only investigate targets you are legally allowed to investigate (yourself, systems you own, work you are authorized to do, etc.).
-- Do not use this to harass, stalk, dox, or break platform terms of service.
-- Do not commit, push, upload, or paste dossiers / passwords / session cookies into public places or chat.
-- The authors and the model that wrote the code are not responsible for misuse.
-
-If you are not sure whether a use case is legal where you live, do not run it.
+It does not do magic. It collects public signals and free breach indexes. A lot of what you get will be noise, false positives, or dead ends. That is normal.
 
 ---
 
-## What Heimdall is (and is not)
+## Before you start: rules
 
-**Is**
+**You are responsible for how you use this.**
 
-- A repo-local **agent skill** (instructions + scripts) that orchestrates other open-source tools and free HTTP APIs
-- A parallel collector with timeouts, soft skips, and a merge step
-- An offline HTML report for browsing findings on your own disk
+- Only look up things you are allowed to look up: yourself, accounts you own, work you are authorized to do.
+- Do not use it to harass, stalk, or dox anyone.
+- The report can contain leaked passwords and personal data. Keep it on your computer. Do not upload it, email it, or paste it into a chat.
+- If you are not sure a use is legal where you live, do not run it.
 
-**Is not**
-
-- A SaaS, paid breach broker, or “people search” product
-- A guarantee that a hit means ownership (Holehe / presence tools prove *an account may exist*, not that *this person owns it*)
-- Magically accurate across common names (`johndoe` will explode with junk)
-- Fully supported as native Windows software (use **WSL2** — see below)
+This project was fully "vibecoded" with an LLM as a learning experiment. The authors and the model that wrote the code are not responsible for misuse.
 
 ---
 
-## How the skill is discovered
+## Install it (do this once)
 
-Canonical files live here:
+Pick your computer:
 
-```text
-.agents/skills/heimdall/
-```
+- **Windows** → start at Step 1.
+- **Linux** (Ubuntu, Debian, etc.) → skip to Step 2.
+- **Mac** → not supported right now.
 
-Symlinks for editor discovery:
+### Step 1 (Windows only): install Ubuntu inside Windows
 
-| Editor | Path |
-| --- | --- |
-| Cursor | `.cursor/skills/heimdall` |
-| Claude Code | `.claude/skills/heimdall` |
-| VS Code + Copilot | `.github/skills/heimdall` (also reads `.agents` / `.claude`) |
+Heimdall needs Linux. Windows can run Linux in a window; this is called WSL. You only set it up once.
 
-Open **this repository root** as the workspace. Then invoke `/heimdall` or ask the agent to run Heimdall.
+1. Click the **Start** button, type `powershell`.
+2. Right-click **Windows PowerShell** and choose **Run as administrator**. Click **Yes**.
+3. A blue window opens. Type this and press **Enter**:
 
-`AGENTS.md` at the repo root points agents at the skill and the safety rules.
+   ```powershell
+   wsl --install
+   ```
 
----
+4. Wait until it finishes, then **restart your computer**.
+5. After the restart, a window called **Ubuntu** opens by itself. (If it does not, click Start, type `ubuntu`, press Enter.)
+6. It asks you to invent a **username** and a **password**. Type them and press Enter each time.
+   - When you type the password, **nothing appears on screen**. That is normal. Keep typing and press Enter.
+   - Remember this password. You need it in the next step.
 
-## Security concerns (read this)
+From now on, every command in this guide is typed in the **Ubuntu** window, not in PowerShell.
 
-1. **Output is sensitive.** Dashboards can contain plaintext password samples from public leak indexes, recovery hints, emails, phones, and profile data. `dashboards/` is gitignored for a reason. Do not commit or share it.
-2. **Password checks are k-anonymous.** Heimdall never sends plaintext passwords to HIBP or XposedOrNot. Only a hash prefix leaves the machine. Still: treat any recovered password as compromised and rotate it elsewhere.
-3. **Secrets stay local.** Put tokens/cookies in a gitignored `.env`. Never paste session IDs or passwords into the agent chat.
-4. **Tor is only for OnionSearch.** Clearweb APIs (breach APIs, Gravatar, user-scanner, etc.) intentionally unset proxy env vars so they do not go through Tor.
-5. **Opt-in auth tools.** GHunt (Google cookies) and h8mail (local breach corpora) are **not** installed by default. Enable them only if you understand what you are giving them.
-6. **Third-party sites will see your IP** (or Tor exit, for onion search). Rate limits and bans are possible.
-7. **False positives.** Presence hits, paste matches, and fuzzy COMB lines are leads — not proof.
+> Tip: to paste into the Ubuntu window, **right-click** inside it.
 
----
+### Step 2: install the basics
 
-## Real limitations
-
-- Common usernames produce huge, mostly useless result sets.
-- Free APIs change, rate-limit, or break without notice (`psbdmp`, LeakCheck, HudsonRock, etc.).
-- Maigret / user-scanner / Sherlock can take **many minutes**. A username run often lands in the **5–15+ minute** range depending on network and timeouts.
-- Sherlock is slow and overlaps Maigret — off by default.
-- Holehe has had no upstream commits since 2024 — off by default (`HEIMDALL_USE_HOLEHE=1`). OnionSearch (2023) and h8mail (2022) are also unmaintained upstream; expect decay.
-- Cloned tools only update when you re-run setup with `HEIMDALL_UPDATE=1`.
-- OnionSearch needs a working Tor SOCKS port (`127.0.0.1:9050`). If Tor is down, onion search is skipped; the rest continues.
-- Phone path needs a parseable number (or `HEIMDALL_PHONE_COUNTRY_CODE`).
-- Windows: scripts are Bash; PhoneInfoga download in setup targets Linux. Use **WSL2**.
-- This is vibecoded glue. Expect rough edges. Soft-fail is preferred over crashing the whole run, but bugs exist.
-
----
-
-## Runtime expectations
-
-| Phase | What happens | Typical time |
-| --- | --- | --- |
-| `setup_tools.sh` | Clones tools, creates venvs, tries to start Tor | several minutes first run |
-| Username collect | Maigret (often longest) + scanners + breach APIs + email candidate checks | often 5–15+ minutes |
-| Email collect | user-scanner + Gravatar + breach APIs + optional pivots | several minutes |
-| Phone collect | PhoneInfoga + phonsint + breach APIs | usually shorter |
-| Merge / dashboard | JSON merge + optional k-anon password corpus checks | seconds to a few minutes if many passwords |
-
-Heartbeats like `waiting on: maigret …` mean it is still working, not frozen.
-
-Default per-tool wall clock is ~180s (Maigret defaults higher, ~300s). Adjust with env vars if needed.
-
----
-
-## Repository layout
-
-```text
-.agents/skills/heimdall/     # skill (SKILL.md, scripts/, templates/)
-.cursor|claude|github/skills/heimdall  # symlinks → .agents/...
-.env.example                 # optional flags (copy to .env)
-.gitignore                   # blocks dashboards, secrets, tool clones, venvs
-AGENTS.md                    # short agent pointer + safety notes
-CREDITS.md                   # full attribution links
-LICENSE                      # MIT
-dashboards/                  # created at runtime — local only, gitignored
-maigret/, user-scanner/, …   # created by setup — gitignored
-```
-
----
-
-## Prerequisites
-
-### Linux (native — recommended)
-
-Install these system packages (names vary slightly by distro):
-
-- `git`
-- `curl`
-- `python3` (3.10+ recommended) and `python3-venv`
-- `bash`
-- Optional but useful: `tor` (system package) **or** let Heimdall download a portable Tor bundle
-- Optional: [`uv`](https://github.com/astral-sh/uv) (fast Python package installs — setup prefers it)
-
-**Debian / Ubuntu example:**
+Copy this whole block, paste it into the Ubuntu window (or your Linux terminal), and press **Enter**. It asks for your password once.
 
 ```bash
 sudo apt update
 sudo apt install -y git curl python3 python3-venv python3-pip tor
-# optional: install uv
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-**Fedora example:**
+Now **close the window and open Ubuntu again**. (This makes the newly installed programs available.)
 
-```bash
-sudo dnf install -y git curl python3 python3-pip tor
-# install uv as above if desired
-```
-
-**Arch example:**
-
-```bash
-sudo pacman -S --needed git curl python python-pip tor
-```
-
-Verify:
-
-```bash
-git --version
-python3 --version
-curl --version
-command -v uv || echo "uv missing (setup can still try python -m venv)"
-```
-
-### Windows (via WSL2 — required path)
-
-Native PowerShell/CMD is **not** a supported primary path. The collectors are Bash scripts; setup downloads a **Linux** PhoneInfoga binary; Tor handling assumes a Unix environment.
-
-1. Install **WSL2** and a Linux distro (Ubuntu is fine):  
-   https://learn.microsoft.com/en-us/windows/wsl/install
-2. Open the Ubuntu (or other) WSL terminal.
-3. Follow the **Linux** install steps below *inside WSL*.
-4. Clone the repo into the WSL filesystem (e.g. `~/prod/heimdall`), not only under `/mnt/c/...`, for fewer permission/performance issues.
-5. Open that WSL folder in Cursor / VS Code / Claude (`code .` / Remote-WSL if you use VS Code).
-
-If you refuse WSL: you are on your own. Expect broken `setup_tools.sh`, wrong binaries, and path pain.
-
----
-
-## Step-by-step installation
-
-### 1. Clone this repository
+### Step 3: download Heimdall
 
 ```bash
 git clone https://github.com/liviu-stefan-pit/heimdall.git
 cd heimdall
 ```
 
-Confirm the skill exists:
-
-```bash
-ls .agents/skills/heimdall/SKILL.md
-ls -l .cursor/skills/heimdall .claude/skills/heimdall .github/skills/heimdall
-```
-
-### 2. Optional config
-
-```bash
-cp .env.example .env
-# edit .env if you need tokens, timeouts, opt-in installs, etc.
-```
-
-Load it in your shell when running manually:
-
-```bash
-set -a; source .env; set +a
-```
-
-Agents that respect dotenv may load `.env` themselves — still keep secrets out of chat.
-
-### 3. Install collectors (first run)
-
-From the **repo root**:
+### Step 4: install the search tools
 
 ```bash
 bash .agents/skills/heimdall/scripts/setup_tools.sh
 ```
 
-What this does (high level):
+This takes a few minutes and prints a lot of text. When the last line says `OK`, you are done installing.
 
-- Tries to ensure Tor SOCKS on `127.0.0.1:9050` (system Tor or portable bundle under `tor-bin/`)
-- Clones and venv-installs: Maigret, OnionSearch, user-scanner, phonsint
-- Downloads PhoneInfoga Linux binary into `phoneinfoga/`
-- Creates a small Heimdall helper venv (e.g. `pycryptodome` for k-anon checks)
-- Skips GHunt / h8mail / Holehe unless you set their flags
-- Optionally clones Sherlock if `HEIMDALL_USE_SHERLOCK=1`
+---
 
-First setup needs network and can take several minutes. Re-running is mostly idempotent.
+## Use it
 
-To pull upstream fixes into the already-cloned tools (their site modules break and get fixed constantly):
+Every time you want to use Heimdall:
+
+1. Open **Ubuntu** (Windows) or your terminal (Linux).
+2. Go into the Heimdall folder:
+
+   ```bash
+   cd heimdall
+   ```
+
+3. Run it with what you want to look up. Keep the `'quotes'` around it.
+
+   ```bash
+   bash heimdall.sh 'your_username'
+   ```
+
+   ```bash
+   bash heimdall.sh 'you@example.com'
+   ```
+
+   ```bash
+   bash heimdall.sh '+40712345678'
+   ```
+
+   Phone numbers must start with `+` and your country code (`+40` Romania, `+1` USA, `+44` UK, …).
+
+4. **Wait.** Lines like `waiting on: maigret …` mean it is working, not stuck.
+
+   | You searched for | Usual wait |
+   | --- | --- |
+   | Phone | under a minute |
+   | Email | a few minutes |
+   | Username | 5 to 15 minutes |
+
+5. When it says `Finished`, it prints where the report is.
+
+### Open the report
+
+- **Windows:** the last lines Heimdall prints include a command starting with `explorer.exe`. Copy that line, paste it, press Enter. A normal Windows folder opens. Double-click **index.html**.
+- **Linux:** open the file `dashboards/dashboard_<name>/index.html` in your browser.
+
+The report is a normal web page that works offline.
+
+---
+
+## How to read the report
+
+| Section | What it means |
+| --- | --- |
+| **Ranked emails** | Email addresses that seem linked to your target, most likely first |
+| **Profiles** | Public profile details found (name, bio, links) |
+| **Presence** | Websites where an account appears to exist |
+| **Breaches** | Known data leaks that include the target. May show leaked passwords |
+| **Pastes** | Public text dumps mentioning the target |
+| **Sources** | Which tools ran, which were skipped, which failed |
+
+Keep in mind:
+
+- "An account exists" does **not** prove the person owns it. Treat every hit as a lead, not a fact.
+- Common usernames (`alex`, `johndoe`) give huge piles of junk.
+- If you see one of your own passwords in a breach, change it everywhere you used it.
+
+---
+
+## Using it through an AI editor (optional)
+
+Heimdall is also an "agent skill". If you open the `heimdall` folder in **Cursor**, **Claude Code**, or **VS Code with Copilot**, you can type `/heimdall` or just ask the assistant to "run Heimdall on …". It runs the same commands for you.
+
+Never paste passwords or the report contents into the chat.
+
+---
+
+## Keep it working
+
+The websites Heimdall checks change all the time, and the tools it uses get fixed almost daily. If results look empty or broken, update the tools:
 
 ```bash
+cd heimdall
+git pull
 HEIMDALL_UPDATE=1 bash .agents/skills/heimdall/scripts/setup_tools.sh
 ```
 
-### 4. Open the repo in your editor
+---
 
-- **Cursor:** File → Open Folder → this repo → use `/heimdall` or ask the agent
-- **Claude Code:** open the repo; skill should appear under `.claude/skills/heimdall`
-- **VS Code + Copilot:** open the repo; skill under `.github/skills/heimdall` / `.agents/skills/heimdall`
+## Something went wrong?
 
-### 5. Run a collect
+| What you see | What to do |
+| --- | --- |
+| `command not found: uv` | You skipped "close the window and open Ubuntu again" in Step 2. Do that, then repeat Step 4 |
+| `No such file or directory` | You are not in the Heimdall folder. Type `cd ~/heimdall` and try again |
+| It looks frozen | If it still prints `waiting on: …` it is working. Usernames can take 15 minutes |
+| Report is almost empty | Normal for a target with little public footprint. Also try the update command above |
+| Phone search is skipped | Write the number with `+` and country code, like `+40712345678` |
+| `Tor not ready` warning | Harmless. Only the dark-web search is skipped; everything else runs |
+| Windows: `wsl --install` does nothing | Update Windows, then try again. Details: https://learn.microsoft.com/en-us/windows/wsl/install |
 
-Via agent: ask Heimdall to investigate a target you are allowed to check.
-
-Or manually from repo root:
-
-```bash
-bash .agents/skills/heimdall/scripts/collect_all.sh 'your_target'
-python3 .agents/skills/heimdall/scripts/build_report.py '<slug>'
-```
-
-`<slug>` is usually a filesystem-safe form of the target (printed at the end of collect).
-
-Open locally:
-
-```text
-dashboards/dashboard_<slug>/index.html
-```
-
-Use a local browser or a tiny local HTTP server. Do not host that folder publicly.
+If you open an issue, include your system (Windows + WSL or Linux) and the file `dashboards/dashboard_<name>/_collect_log.txt` **with personal data removed**.
 
 ---
 
-## What runs for each target type
+## Safety, in plain words
+
+1. **The report is sensitive.** It can contain leaked passwords, emails and phone numbers. It stays in the `dashboards/` folder on your computer and is never uploaded or added to git.
+2. **Your passwords are not sent anywhere.** When Heimdall checks whether a leaked password is known, only a small scrambled fragment leaves your machine (k-anonymity).
+3. **Websites see your IP address** when Heimdall queries them, like when you browse. Only the dark-web search goes through Tor.
+4. **Phone checks are silent.** Heimdall never uses checks that could send an SMS to the number.
+5. **Extra tools that need your own logins are off** unless you turn them on (see below).
+
+More detail: [SECURITY.md](SECURITY.md).
+
+---
+
+# For advanced users
+
+Everything below is optional.
+
+## What runs for each search
 
 | Type | Default collectors |
 | --- | --- |
-| Username | Maigret, user-scanner, free breach APIs (+ pastes), GitHub email hints, OnionSearch (bg), then Gmail/Yahoo email candidates checked with user-scanner |
-| Email | user-scanner, Gravatar, breach APIs (+ pastes), optional username pivots |
+| Username | Maigret, user-scanner, free breach APIs (+ pastes), GitHub email hints, OnionSearch (background), then Gmail/Yahoo email guesses checked with user-scanner |
+| Email | user-scanner, Gravatar, breach APIs (+ pastes), username pivots |
 | Phone | PhoneInfoga, phonsint, breach APIs (+ pastes) |
 
-**Free breach / paste / stealer APIs (no key):** XposedOrNot (email), HudsonRock, LeakCheck public, ProxyNova COMB, psbdmp.ws.
+**Free breach / paste APIs (no key):** XposedOrNot, Hudson Rock, LeakCheck public, ProxyNova COMB, psbdmp.ws.
 
-**Password corpus checks (k-anon):** XposedOrNot + Have I Been Pwned Pwned Passwords range API.
+**Password corpus checks (k-anon):** XposedOrNot + Have I Been Pwned Pwned Passwords.
 
-**Opt-in / optional:** Holehe, Sherlock, sn0int, GHunt, h8mail, local accounts import file.
+**Opt-in:** Holehe, Sherlock, sn0int, GHunt, h8mail, local accounts import.
 
-Exit convention for collectors: `0` = ok / soft empty · `2` = intentional skip · other = failed (run continues when possible).
+`heimdall.sh` is a shortcut for these two commands:
 
----
+```bash
+bash .agents/skills/heimdall/scripts/collect_all.sh '<target>'
+python3 .agents/skills/heimdall/scripts/build_report.py '<slug>'
+```
 
-## Useful environment variables
+Collector exit codes: `0` ok or empty · `2` intentional skip · anything else failed (the run continues).
 
-See `.env.example` for the full commented list. Common ones:
+## Settings
+
+Copy `.env.example` to `.env` and edit it. Heimdall loads `.env` automatically. Common settings:
 
 | Variable | Meaning |
 | --- | --- |
-| `HEIMDALL_PARALLEL` | Max parallel tools (default 6) |
-| `HEIMDALL_TOOL_TIMEOUT` | Global per-tool timeout seconds |
-| `HEIMDALL_TOOL_TIMEOUT_MAIGRET` | Maigret timeout (default 300) |
-| `HEIMDALL_USE_SHERLOCK` | `1` to also run Sherlock |
-| `HEIMDALL_USE_HOLEHE` | `1` to also install/run Holehe (stale upstream) |
-| `HEIMDALL_UPDATE` | `1` when running setup: pull upstream fixes for cloned tools |
-| `HEIMDALL_USE_SN0INT` | `1` if `sn0int` is installed on PATH |
-| `HEIMDALL_ONION_TIMEOUT` | OnionSearch wall clock |
+| `HEIMDALL_PARALLEL` | Max tools running at once (default 6) |
+| `HEIMDALL_TOOL_TIMEOUT` | Seconds allowed per tool (default 180) |
+| `HEIMDALL_TOOL_TIMEOUT_MAIGRET` | Maigret's own limit (default 300) |
+| `HEIMDALL_USE_HOLEHE` | `1` to also install and run Holehe (unmaintained upstream) |
+| `HEIMDALL_USE_SHERLOCK` | `1` to also run Sherlock (slow, overlaps Maigret) |
+| `HEIMDALL_USE_SN0INT` | `1` if you installed `sn0int` yourself |
+| `HEIMDALL_UPDATE` | `1` when running setup: update the downloaded tools |
+| `HEIMDALL_PHONE_COUNTRY_CODE` | Country code for numbers typed without `+` (e.g. `40`) |
+| `HEIMDALL_ONION_TIMEOUT` | Seconds allowed for the dark-web search |
 | `HEIMDALL_PASTE_LIMIT` | Max paste hits kept |
-| `HEIMDALL_PHONE_COUNTRY_CODE` | Help parse bare national numbers |
-| `HEIMDALL_GITHUB_TOKEN` | Optional GitHub API token (higher rate limit) |
+| `HEIMDALL_GITHUB_TOKEN` | Optional GitHub token (higher rate limit) |
+| `HEIMDALL_ACCOUNTS_FILE` | Your own password-manager / browser export to include |
 | `HAKARMAN_BREACH_DIR` | Local breach files for h8mail |
-| `HEIMDALL_ACCOUNTS_FILE` | Local password-manager / browser export |
-| `HEIMDALL_INSTALL_GHUNT` / `HEIMDALL_INSTALL_H8MAIL` | Opt-in installs |
+| `HEIMDALL_INSTALL_GHUNT` / `HEIMDALL_INSTALL_H8MAIL` | Install these login-based tools |
 
----
+## Known limits
 
-## Troubleshooting
+- Free APIs change, rate-limit, or break without notice.
+- Holehe (2024), OnionSearch (2023) and h8mail (2022) are no longer maintained upstream; expect them to decay. Holehe is off by default.
+- OnionSearch needs Tor on `127.0.0.1:9050`; without it the dark-web search is skipped.
+- Native Windows (PowerShell/CMD) is not supported; use WSL as described above. Clone into the WSL home folder, not under `/mnt/c/...`.
+- This is vibecoded glue. Expect rough edges.
 
-| Symptom | What to try |
-| --- | --- |
-| Tor / OnionSearch skipped | Install `tor`, or re-run setup; check `ss -ltn \| grep 9050` |
-| Maigret “hangs” | Wait for heartbeats; raise `HEIMDALL_TOOL_TIMEOUT_MAIGRET`; check network |
-| `psbdmp` empty / DNS errors | Soft-fail is expected when the host is unreachable |
-| Phone tools skip | Install PhoneInfoga via setup; set `HEIMDALL_PHONE_COUNTRY_CODE` |
-| Windows path nonsense | Use WSL2 and a Linux clone path |
-| Editor does not see the skill | Confirm you opened the **repo root**, not a subfolder; check the symlink paths |
-| Accidentally almost committed a dossier | `dashboards/` should be ignored — verify `git status` before commit |
+## Repository layout
 
----
+```text
+heimdall.sh                  # one-command launcher
+.agents/skills/heimdall/     # the skill (SKILL.md, scripts/, templates/)
+.cursor|claude|github/skills/heimdall  # links so each editor finds the skill
+.env.example                 # optional settings (copy to .env)
+AGENTS.md                    # pointer + safety notes for AI agents
+CREDITS.md                   # full attribution
+dashboards/                  # your reports — local only, never committed
+maigret/, user-scanner/, …   # tools downloaded by setup — never committed
+```
 
-## Credits and third-party tools
+## Credits
 
-Heimdall is glue. The useful work belongs to the upstream projects and free APIs. Full list with links: **[CREDITS.md](CREDITS.md)**.
+Heimdall is glue. The useful work belongs to the upstream projects and free APIs. Full list: **[CREDITS.md](CREDITS.md)**.
 
-Major building blocks:
-
-- [Maigret](https://github.com/soxoj/maigret) — username presence / profile extraction  
-- [phonsint](https://github.com/kaifcodec/phonsint) — phone existence checks  
-- [OnionSearch](https://github.com/megadose/OnionSearch) — dark-web search via Tor  
-- [user-scanner](https://github.com/kaifcodec/user-scanner) — username/email scanning  
-- [PhoneInfoga](https://github.com/sundowndev/phoneinfoga) — phone OSINT  
-- [Sherlock](https://github.com/sherlock-project/sherlock) — optional username hunt  
-- [Holehe](https://github.com/megadose/holehe) — optional email → site registration checks (stale upstream)  
-- [GHunt](https://github.com/mxrch/GHunt) — optional Google account OSINT (cookies)  
-- [h8mail](https://github.com/khast3x/h8mail) — optional local breach hunting  
-- [sn0int](https://github.com/kpcyrd/sn0int) — optional (must install yourself)  
-- [Tor](https://www.torproject.org/) — SOCKS for OnionSearch  
+- [Maigret](https://github.com/soxoj/maigret) — username search and profile extraction
+- [user-scanner](https://github.com/kaifcodec/user-scanner) — username and email scanning
+- [phonsint](https://github.com/kaifcodec/phonsint) — phone account-existence checks
+- [PhoneInfoga](https://github.com/sundowndev/phoneinfoga) — phone number information
+- [OnionSearch](https://github.com/megadose/OnionSearch) — dark-web search through Tor
+- [Sherlock](https://github.com/sherlock-project/sherlock), [Holehe](https://github.com/megadose/holehe), [GHunt](https://github.com/mxrch/GHunt), [h8mail](https://github.com/khast3x/h8mail), [sn0int](https://github.com/kpcyrd/sn0int) — optional
+- [Tor](https://www.torproject.org/)
 - Free APIs: [XposedOrNot](https://xposedornot.com/), [Hudson Rock](https://www.hudsonrock.com/), [LeakCheck](https://leakcheck.io/), [ProxyNova COMB](https://www.proxynova.com/tools/comb/), [psbdmp](https://psbdmp.ws/), [Have I Been Pwned Passwords](https://haveibeenpwned.com/Passwords), [Gravatar](https://en.gravatar.com/site/implement/profiles/)
 
-Respect each project’s license and terms. Heimdall’s own code in this repo is MIT (see [LICENSE](LICENSE)).
+## Contributing
 
----
-
-## Contributing / expectations
-
-- Prefer fixes that keep default installs **keyless** and soft-failing.
-- Do not add paid APIs or tools that require accounts by default.
-- Do not commit sample dossiers with real PII.
-- If you open an issue, include OS, whether you used WSL, and the collector log snippet from `dashboards/dashboard_<slug>/_collect_log.txt` **with secrets redacted**.
-
----
+- Keep the default install free, keyless, and soft-failing.
+- Do not add paid APIs or tools that need accounts by default.
+- Never commit sample reports with real personal data.
 
 ## License
 
-MIT — [LICENSE](LICENSE). Upstream tools remain under their own licenses.
+MIT — [LICENSE](LICENSE). Upstream tools keep their own licenses.
